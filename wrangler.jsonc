@@ -7,10 +7,12 @@
     "directory": "./_site",
     "not_found_handling": "404-page"
   },
-  // Test address while the Shiny app still serves the main domain.
-  // At cutover, change this to "stochastics-lab.net".
+  // stochastics-lab.app serves the new site. beta.stochastics-lab.net stays
+  // as a second address; stochastics-lab.net itself still serves the Shiny app.
   "workers_dev": false,
   "routes": [
+    { "pattern": "stochastics-lab.app", "custom_domain": true },
+    { "pattern": "www.stochastics-lab.app", "custom_domain": true },
     { "pattern": "beta.stochastics-lab.net", "custom_domain": true }
   ]
 }

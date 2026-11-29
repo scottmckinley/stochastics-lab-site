@@ -7,7 +7,7 @@ project:
 
 website:
   title: "The Stochastics Laboratory"
-  site-url: "https://stochastics-lab.net"
+  site-url: "https://stochastics-lab.app"
   page-navigation: false
   search: true
   navbar:
