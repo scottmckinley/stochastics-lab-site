@@ -23,9 +23,15 @@ Your file is read in your own browser and is never uploaded anywhere.
   questions. Ordinary Markdown and $math$ work.
 -->
 
-The dashed line is the least-squares line $\hat y = b_0 + b_1 x$. The gray
-band around it is a 95% confidence band for the average value of $Y$ at each
-$x$; it is narrowest near $\bar x$.
+The dashed line is the least-squares line $\hat y = b_0 + b_1 x$. The
+**Band** buttons add a 95% band around it:
+
+- **Confidence** (gray) is for the *average* value of $Y$ at each $x$. It is
+  narrowest near $\bar x$ and shrinks as the sample grows.
+- **Prediction** (gold) is for *one new observation* at $x$. It is much
+  wider, and it doesn't shrink to zero no matter how much data you have.
+
+The line under the plot counts how many data points fall inside the band.
 
 ::: {.callout-tip}
 ## Try this
@@ -33,5 +39,12 @@ With the volleyball data, compare **Hitting.Pct.** and **ServeScore** as
 predictors of **Win.Pct**. Both slopes are "significant," but how do the
 values of $r$ and $R^2$ compare? What does that say about how much of the
 variation in winning each one explains?
+:::
+
+::: {.callout-tip}
+## Try this
+Switch between the confidence and prediction bands. About what fraction of
+the points would you expect inside each one? Why do so few points fall
+inside the confidence band, even though it is a "95%" band?
 :::
 :::

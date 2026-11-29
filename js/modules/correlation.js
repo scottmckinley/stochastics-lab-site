@@ -1,8 +1,9 @@
 // Two-sample: Correlation (port of server_two_sample_correlation.R / ui_two_sample_correlation.R).
-// Scatter plot with least-squares line and 95% confidence band, regression
+// Scatter plot with least-squares line and an optional 95% confidence or
+// prediction band (with a count of points inside it), regression
 // tests against user-chosen null values, r and R², and summaries of X and Y.
 
-import { el, well, actionButton, placeholder, numericInput, selectInput } from '../lib/ui.js';
+import { el, well, actionButton, placeholder, numericInput, selectInput, radioButtons } from '../lib/ui.js';
 import { dataSource, columnPicker, dataPreview, rowNumbers } from '../lib/dataUpload.js';
 import { mean, sd, median, round } from '../lib/stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle, plotConfig } from '../lib/plots.js';
@@ -64,6 +65,12 @@ export function mountCorrelation(root) {
 
   // ── Main panel ─────────────────────────────────────────────────────────────
   const scatter = el('div', { style: 'height:420px' }, placeholder('Choose X and Y, then press “Analyze!”.'));
+  const band = radioButtons('Band:', [
+    { value: 'none', label: 'None' },
+    { value: 'confidence', label: 'Confidence (mean response)' },
+    { value: 'prediction', label: 'Prediction (new observation)' },
+  ], 'none', { inline: true });
+  const coverage = el('div', { class: 'band-coverage' });
   const regTable = el('div', { class: 'g-col-12 g-col-md-8' });
   const corrTable = el('div', { class: 'g-col-12 g-col-md-4' });
   const statsX = el('div');
@@ -71,7 +78,7 @@ export function mountCorrelation(root) {
   const preview = el('div', { style: 'overflow-x:auto; max-width:100%' }, placeholder('Choose a CSV file to see its first rows.'));
   const varHead = (t) => el('h5', { style: 'text-align:center; font-weight:bold' }, t);
   const main = el('div', { class: 'g-col-12 g-col-lg-8' },
-    well('Scatter Plot with Regression Line', null, scatter),
+    well('Scatter Plot with Regression Line', null, band.node, scatter, coverage),
     well('Regression Results', null, el('div', { class: 'grid' }, regTable, corrTable)),
     well('Summary Statistics', null, el('div', { class: 'grid' },
       el('div', { class: 'g-col-12 g-col-md-6' }, varHead('X Variable'), statsX),
@@ -85,11 +92,13 @@ export function mountCorrelation(root) {
   [colX.input, colY.input].forEach((i) => i.addEventListener('change', () => analyzed && analyze()));
   [h0Int.input, h0Slope.input].forEach((i) => i.addEventListener('input', () => analyzed && tables()));
   [altInt.input, altSlope.input].forEach((i) => i.addEventListener('change', () => analyzed && tables()));
+  band.onChange(() => analyzed && analyze());
 
   let fit = null;
   const clear = (msg) => {
     fit = null;
     scatter.replaceChildren(placeholder(msg));
+    coverage.replaceChildren();
     [regTable, corrTable, statsX, statsY].forEach((t) => t.replaceChildren());
   };
 
@@ -140,23 +149,35 @@ export function mountCorrelation(root) {
     statsY.replaceChildren(summary(y));
     tables();
 
-    // Line and 95% confidence band for the mean response (as ggplot's geom_smooth)
+    // Optional 95% band. Confidence: for the mean response at x (as ggplot's
+    // geom_smooth). Prediction: for one new observation at x (adds 1 under the root).
     await loadPlotly();
     if (!scatter.classList.contains('js-plotly-plot')) scatter.replaceChildren();
     const lo = Math.min(...x), hi = Math.max(...x);
     const gx = Array.from({ length: 81 }, (_, i) => lo + ((hi - lo) * i) / 80);
     const gy = gx.map((v) => fit.b0 + fit.b1 * v);
+    const kind = band.get();
+    const extra = kind === 'prediction' ? 1 : 0;
     const tq = qt(0.975, fit.df);
-    const half = gx.map((v) => tq * fit.s * Math.sqrt(1 / fit.n + (v - fit.mx) ** 2 / fit.sxx));
-    const band = fit.s > 0 ? [{
-      type: 'scatter', mode: 'lines', x: [...gx, ...gx.slice().reverse()],
-      y: [...gy.map((v, i) => v + half[i]), ...gy.map((v, i) => v - half[i]).reverse()],
-      fill: 'toself', fillcolor: 'rgba(150,150,150,0.25)', line: { width: 0 },
-      hoverinfo: 'skip', name: '95% confidence band',
-    }] : [];
+    const halfAt = (v) => tq * fit.s * Math.sqrt(extra + 1 / fit.n + (v - fit.mx) ** 2 / fit.sxx);
+    const bandTrace = [];
+    coverage.replaceChildren();
+    if (kind !== 'none' && fit.s > 0) {
+      const half = gx.map(halfAt);
+      bandTrace.push({
+        type: 'scatter', mode: 'lines', x: [...gx, ...gx.slice().reverse()],
+        y: [...gy.map((v, i) => v + half[i]), ...gy.map((v, i) => v - half[i]).reverse()],
+        fill: 'toself', line: { width: 0 }, hoverinfo: 'skip', name: `95% ${kind} band`,
+        fillcolor: kind === 'prediction' ? 'rgba(205,155,29,0.20)' : 'rgba(150,150,150,0.30)',
+      });
+      // How many data points fall inside the band
+      const inside = x.filter((v, i) => Math.abs(y[i] - (fit.b0 + fit.b1 * v)) <= halfAt(v)).length;
+      const pct = ((100 * inside) / x.length).toFixed(0);
+      coverage.append(`${inside.toLocaleString('en-US')} of ${x.length.toLocaleString('en-US')} points (${pct}%) fall inside the 95% ${kind} band.`);
+    }
 
     window.Plotly.react(scatter, [
-      ...band,
+      ...bandTrace,
       {
         type: 'scatter', mode: 'markers', x, y, text: labels, name: 'Data',
         marker: { color: COLORS.steelblue, opacity: 0.6, size: 7 },
