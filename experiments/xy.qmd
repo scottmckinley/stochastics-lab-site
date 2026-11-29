@@ -2,11 +2,30 @@
 title: "(X,Y)"
 ---
 
-Sample pairs of random variables and explore their joint behavior.
+Draw $n$ independent pairs $(X, Y)$ from two populations of your choice and
+compare the distributions of $X$, $Y$, $X + Y$, $X - Y$ and $X \times Y$.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/xy.js. -->
+```{=html}
+<div id="xy-app"></div>
+<script type="module">
+  import { mountXY } from "../js/modules/xy.js";
+  mountXY(document.getElementById("xy-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+::: {.callout-tip}
+## Try this
+With two fair dice (the default), look at the histogram of $X + Y$. Why is
+7 the most common total? Compare the sample variance of $X + Y$ with that of
+$X - Y$. Are they close? Should they be?
+:::
 :::

@@ -52,15 +52,25 @@ export function beeswarmOffsets(values, [lo, hi], dotFrac = 0.008) {
   const d = (hi - lo) * dotFrac || 1;
   // Large inputs: stack dots in bins of one diameter (fast, looks the same)
   if (values.length > 1500) {
+    // Fill each stack in random order so overlaid groups mix
     const counts = new Map();
-    return Float64Array.from(values, (x) => {
-      const b = Math.floor((x - lo) / d);
+    const out = new Float64Array(values.length);
+    const order = Array.from(values.keys());
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    for (const i of order) {
+      const b = Math.floor((values[i] - lo) / d);
       const k = counts.get(b) || 0;
       counts.set(b, k + 1);
-      return k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.87;
-    });
+      out[i] = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.87;
+    }
+    return out;
   }
-  const order = Array.from(values.keys()).sort((a, b) => values[a] - values[b]);
+  // Sort by value, breaking ties at random so overlaid groups mix in the stacks
+  const jitter = Float64Array.from(values, () => Math.random());
+  const order = Array.from(values.keys()).sort((a, b) => values[a] - values[b] || jitter[a] - jitter[b]);
   const y = new Float64Array(values.length);
   const placed = []; // {x, y} of recent points (sorted by x)
   const step = 0.87; // vertical spacing in diameters

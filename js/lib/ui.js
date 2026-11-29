@@ -119,3 +119,11 @@ export function confirmLargeRun(target, draws, detail = '', threshold = LARGE_RU
     target.replaceChildren(box);
   });
 }
+
+// Checkbox. Returns { node, get(), onChange(fn) }.
+export function checkboxInput(label, checked = false) {
+  const id = nextId('chk');
+  const input = el('input', { type: 'checkbox', id, class: 'form-check-input', checked });
+  const node = el('div', { class: 'form-check lab-check' }, input, el('label', { for: id, class: 'form-check-label' }, label));
+  return { node, get: () => input.checked, onChange: (fn) => input.addEventListener('change', fn) };
+}
