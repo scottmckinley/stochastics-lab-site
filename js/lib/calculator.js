@@ -38,7 +38,7 @@ const fmt4 = (v) => (Number.isFinite(v) ? String(+v.toFixed(4)) : 'Undefined');
 // box; typing moves the slider, and a typed value outside the slider's range
 // stretches the range to include it (the stretch lasts until the page reloads).
 let linkedId = 0;
-function linkedInput({ label, ariaLabel, value, step = 0.1, min, max, onChange, limit }) {
+export function linkedInput({ label, ariaLabel, value, step = 0.1, min, max, onChange, limit }) {
   const id = `calc-in-${++linkedId}`;
   // The box's arrow keys step by `step`. Browsers count steps from `min`, so a
   // min/max that isn't a multiple of the step is left off the box (the

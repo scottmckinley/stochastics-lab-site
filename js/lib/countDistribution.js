@@ -9,6 +9,7 @@
 import { el, radioButtons, checkboxInput, statTable, placeholder } from './ui.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle } from './plots.js';
 import { mean, sd, extent } from './stats.js';
+import { linkedInput } from './calculator.js';
 
 const plotConfig = { responsive: true, displayModeBar: false };
 const GUIDE = { color: 'rgba(255,127,80,0.4)', width: 1.5 };
@@ -29,14 +30,31 @@ export function countDistribution({ xLabel, unit, calcDefaults }) {
     { label: 'Middle Interval', value: 'middle' },
     { label: 'Right Tail', value: 'right' },
   ], 'left', { inline: true });
-  const box = (v) => el('input', { type: 'number', class: 'form-control', value: v, step: 1, oninput: () => refresh() });
-  const leftIn = box(calcDefaults.left), rightIn = box(calcDefaults.right);
-  const midLo = box(calcDefaults.lower), midHi = box(calcDefaults.upper);
+  // Each value is a box in the formula plus a slider spanning the plotted
+  // counts (same control as the calculators); typing redraws after a pause,
+  // dragging redraws every frame
+  let timer = null, framePending = false;
+  const onInput = (how) => {
+    if (how === 'drag') {
+      if (framePending) return;
+      framePending = true;
+      requestAnimationFrame(() => { framePending = false; refresh(); });
+    } else { clearTimeout(timer); timer = setTimeout(refresh, 150); }
+  };
+  const query = (v, ariaLabel, limit) => linkedInput({ value: v, step: 1, onChange: onInput, ariaLabel, limit });
+  const leftIn = query(calcDefaults.left, 'x for Prop(X ≤ x)');
+  const rightIn = query(calcDefaults.right, 'x for Prop(X ≥ x)');
+  // The interval's sliders can't cross
+  const midLo = query(calcDefaults.lower, 'lower end of the interval', () => [-Infinity, midHi.get()]);
+  const midHi = query(calcDefaults.upper, 'upper end of the interval', () => [midLo.get(), Infinity]);
+  const sliderRow = (...items) => el('div', { class: 'calc-sliders' },
+    ...items.map(([lab, c]) => el('div', { class: 'calc-slider' }, lab ? el('span', { class: 'calc-slider-label' }, lab) : null, c.slider)));
   const out = { left: el('span', { class: 'calc-result' }), middle: el('span', { class: 'calc-result' }), right: el('span', { class: 'calc-result' }) };
   const rows = {
-    left: el('div', { class: 'calc-row' }, 'Prop( X ≤ ', leftIn, ' ) = ', out.left),
-    middle: el('div', { class: 'calc-row' }, 'Prop( ', midLo, ' ≤ X ≤ ', midHi, ' ) = ', out.middle),
-    right: el('div', { class: 'calc-row' }, 'Prop( X ≥ ', rightIn, ' ) = ', out.right),
+    left: el('div', {}, el('div', { class: 'calc-row' }, 'Prop( X ≤ ', leftIn.box, ' ) = ', out.left), sliderRow([null, leftIn])),
+    middle: el('div', {}, el('div', { class: 'calc-row' }, 'Prop( ', midLo.box, ' ≤ X ≤ ', midHi.box, ' ) = ', out.middle),
+      sliderRow(['lower', midLo], ['upper', midHi])),
+    right: el('div', {}, el('div', { class: 'calc-row' }, 'Prop( X ≥ ', rightIn.box, ' ) = ', out.right), sliderRow([null, rightIn])),
   };
   calcType.onChange(() => refresh());
   showTheory.onChange(() => refresh());
@@ -52,7 +70,7 @@ export function countDistribution({ xLabel, unit, calcDefaults }) {
   showRows();
 
   let result = null;
-  const num = (i) => (i.value.trim() === '' ? NaN : Number(i.value));
+  const num = (c) => c.get();
   function showRows() {
     for (const [k, r] of Object.entries(rows)) r.style.display = k === calcType.get() ? '' : 'none';
   }
@@ -89,6 +107,8 @@ export function countDistribution({ xLabel, unit, calcDefaults }) {
     const xRange = result.xRange || [Math.min(obsLo, thLo) - 0.6, Math.max(obsHi, thHi) + 0.6];
     const sel = selected();
     const withTheory = showTheory.get();
+    // Sliders span the whole counts shown on the plot
+    [leftIn, rightIn, midLo, midHi].forEach((c) => c.setBase(Math.ceil(xRange[0]), Math.floor(xRange[1])));
 
     // Histogram
     const counts = new Map();
