@@ -61,3 +61,15 @@ h5, .h5 { font-size: 14px; }
 
 // Instructor/student notes below a tool
 .lab-notes { margin-top: 10px; }
+
+// Shiny helpText
+.help-block { color: #737373; display: block; margin: 5px 0 10px; }
+
+// Inline calculation row (e.g. "Prop( x̄ ≤ [ 3 ] ) = 0.412")
+.calc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.calc-row input { width: 70px; height: 26px; padding: 2px 6px; font-size: 12px; text-align: center; }
+.calc-result { font-weight: bold; color: #007bff; }
+.radio-inline { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; }
+.radio-inline label { font-weight: 400; margin-left: 3px; }
+
+.btn-download { width: 100%; }

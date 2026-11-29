@@ -63,15 +63,15 @@ export function selectInput(label, choices, selected) {
 }
 
 // Radio buttons. Returns { node, get(), onChange(fn) }.
-export function radioButtons(label, choices, selected) {
+export function radioButtons(label, choices, selected, { inline = false } = {}) {
   const name = nextId('radio');
   const inputs = [];
-  const node = el('div', { class: 'lab-input lab-radio' }, el('label', {}, label),
+  const node = el('div', { class: inline ? 'radio-inline' : 'lab-input lab-radio' }, label ? el('label', {}, label) : null,
     ...choices.map((c) => {
       const id = nextId('opt');
       const input = el('input', { type: 'radio', name, id, value: c.value, checked: c.value === selected });
       inputs.push(input);
-      return el('div', {}, input, el('label', { for: id }, c.label));
+      return el(inline ? 'span' : 'div', {}, input, el('label', { for: id, html: c.label }));
     }));
   return {
     node,

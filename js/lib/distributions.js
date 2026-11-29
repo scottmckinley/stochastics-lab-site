@@ -220,7 +220,9 @@ function customDiscreteInput() {
 
 // Builds the "Population Distribution" controls inside `container`.
 // Returns { getSpec() } where a spec is { dist, params }.
-export function distributionPicker(container, { selected = 'bernoulli' } = {}) {
+// `defaults` overrides starting values per distribution,
+// e.g. { uniform: { max: 6 } } for a die.
+export function distributionPicker(container, { selected = 'bernoulli', defaults = {} } = {}) {
   const select = selectInput('Choose Distribution:',
     GROUPS.map((g) => ({ group: g.group, options: g.keys.map((key) => ({ value: key, label: CATALOG[key].label })) })),
     selected);
@@ -234,7 +236,8 @@ export function distributionPicker(container, { selected = 'bernoulli' } = {}) {
       panel.append(custom.node);
       panels[key] = { panel, get: custom.get };
     } else {
-      const inputs = d.params.map((p) => ({ key: p.key, ctl: numericInput(p.label, p.value, p) }));
+      const start = (p) => (defaults[key] && p.key in defaults[key] ? defaults[key][p.key] : p.value);
+      const inputs = d.params.map((p) => ({ key: p.key, ctl: numericInput(p.label, start(p), p) }));
       inputs.forEach((i) => panel.append(i.ctl.node));
       panels[key] = { panel, get: () => Object.fromEntries(inputs.map((i) => [i.key, i.ctl.get()])) };
     }

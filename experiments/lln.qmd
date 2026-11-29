@@ -2,11 +2,33 @@
 title: "Law of Large Numbers"
 ---
 
-Watch sample means settle toward the true mean.
+Each experiment draws $n$ samples from a population and records their average
+$\bar{x}$. Watch individual running averages settle down to the true mean
+$\mu$ (the strong law), and watch the proportion of experiments with
+$|\bar{x} - \mu| > \varepsilon$ shrink as $n$ grows (the weak law).
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/lln.js. -->
+```{=html}
+<div id="lln-app"></div>
+<script type="module">
+  import { mountLLN } from "../js/modules/lln.js";
+  mountLLN(document.getElementById("lln-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+::: {.callout-tip}
+## Try this
+With the default die (Uniform on 1–6), run 1,000 experiments with $n = 10$
+and note $\text{Prop}(|\bar{x} - \mu| \le 0.25)$. Now try $n = 100$ and
+$n = 1000$. How does the proportion change? Compare the "Std Dev of
+$\bar{x}$" in the simulation with $\sigma/\sqrt{n}$.
+:::
 :::

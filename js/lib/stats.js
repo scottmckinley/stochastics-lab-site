@@ -79,3 +79,24 @@ export function beeswarmOffsets(values, [lo, hi], dotFrac = 0.008) {
   }
   return y;
 }
+
+// Quantile with linear interpolation (R's default, type 7)
+export function quantile(values, prob) {
+  const s = Float64Array.from(values).sort();
+  const n = s.length;
+  if (!n) return NaN;
+  const h = (n - 1) * prob;
+  const lo = Math.floor(h), hi = Math.ceil(h);
+  return s[lo] + (h - lo) * (s[hi] - s[lo]);
+}
+
+// Saves rows (array of arrays, first row = header) as a CSV download
+export function downloadCSV(filename, rows) {
+  const text = rows.map((r) => r.join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
