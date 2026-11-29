@@ -30,9 +30,14 @@ const fmt4 = (v) => (Number.isFinite(v) ? String(+v.toFixed(4)) : 'Undefined');
 // box; typing moves the slider, and a typed value outside the slider's range
 // stretches the range to include it (the stretch lasts until the page reloads).
 let linkedId = 0;
-function linkedInput({ label, ariaLabel, value, step = 0.1, min, max, onChange }) {
+function linkedInput({ label, ariaLabel, value, step = 0.1, min, max, onChange, limit }) {
   const id = `calc-in-${++linkedId}`;
-  const box = el('input', { type: 'number', id, class: 'form-control', value, step: 'any', min, max });
+  // The box's arrow keys step by `step`. Browsers count steps from `min`, so a
+  // min/max that isn't a multiple of the step is left off the box (the
+  // calculator's own checks still catch invalid values).
+  const onGrid = (v) => v === undefined || Math.abs(v / step - Math.round(v / step)) < 1e-9;
+  const box = el('input', { type: 'number', id, class: 'form-control', value, step,
+    min: onGrid(min) ? min : undefined, max: onGrid(max) ? max : undefined });
   const slider = el('input', { type: 'range', class: 'form-range', 'aria-label': ariaLabel || label || 'value', step });
   let base = [0, 1];
   let ext = [Infinity, -Infinity];
@@ -47,13 +52,24 @@ function linkedInput({ label, ariaLabel, value, step = 0.1, min, max, onChange }
     if (Number.isFinite(v)) slider.value = v;
   };
   const decimals = () => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  slider.addEventListener('input', () => { box.value = +Number(slider.value).toFixed(decimals()); onChange('drag'); });
+  slider.addEventListener('input', () => {
+    let v = Number(slider.value);
+    // Optional bounds from other inputs (e.g. interval ends can't cross)
+    if (limit) {
+      const [lo, hi] = limit();
+      if (Number.isFinite(lo) && v < lo) v = lo;
+      if (Number.isFinite(hi) && v > hi) v = hi;
+      slider.value = v;
+    }
+    box.value = +v.toFixed(decimals());
+    onChange('drag');
+  });
   box.addEventListener('input', () => {
     const v = get();
     if (Number.isFinite(v)) { ext = [Math.min(ext[0], v), Math.max(ext[1], v)]; fit(); }
     onChange('type');
   });
-  const setStep = (st) => { step = st; fit(); };
+  const setStep = (st) => { step = st; box.step = st; fit(); };
   const setBase = (lo, hi) => { if (Number.isFinite(lo) && Number.isFinite(hi)) { base = [lo, hi]; fit(); } };
   const node = label
     ? el('div', { class: 'calc-param' }, el('label', { for: id, html: label }), box, slider)
@@ -112,9 +128,11 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     { label: 'Right Tail', value: 'right' },
   ], 'left', { inline: true });
   // Probability inputs: a box in the formula, with a slider spanning the plotted range
-  const query = (v, label) => linkedInput({ value: v, step: discrete ? 1 : 0.01, label: null, onChange: onInput, ariaLabel: label });
+  const query = (v, label, limit) => linkedInput({ value: v, step: discrete ? 1 : 0.01, label: null, onChange: onInput, ariaLabel: label, limit });
   const leftIn = query(calcDefaults.left, 'x for P(X ≤ x)'), rightIn = query(calcDefaults.right, 'x for P(X ≥ x)');
-  const midLo = query(calcDefaults.lower, 'lower end of the interval'), midHi = query(calcDefaults.upper, 'upper end of the interval');
+  // The interval's sliders can't cross: lower stops at upper, upper at lower
+  const midLo = query(calcDefaults.lower, 'lower end of the interval', () => [-Infinity, midHi.get()]);
+  const midHi = query(calcDefaults.upper, 'upper end of the interval', () => [midLo.get(), Infinity]);
   const sliderRow = (...items) => el('div', { class: 'calc-sliders' },
     ...items.map(([lab, c]) => el('div', { class: 'calc-slider' }, lab ? el('span', { class: 'calc-slider-label' }, lab) : null, c.slider)));
   const out = { left: el('span', { class: 'calc-result' }), right: el('span', { class: 'calc-result' }), middle: el('span', { class: 'calc-result' }) };
