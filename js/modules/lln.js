@@ -9,6 +9,7 @@ import { distributionPicker, validateSpec, makeSampler, trueMoments } from '../l
 import { mean, sd, quantile, downloadCSV } from '../lib/stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle } from '../lib/plots.js';
 import { pnorm } from '../vendor/stdlib.js';
+import { linkedInput } from '../lib/calculator.js';
 
 const MAX_PATHS = 100;          // running-average paths drawn
 const MAX_POINTS_PER_PATH = 1500; // thin long paths so plots stay responsive
@@ -61,16 +62,42 @@ export function mountLLN(root) {
     { label: 'Middle Interval', value: 'middle' },
     { label: 'Right Tail', value: 'right' },
   ], 'eps', { inline: true });
-  const small = (value) => el('input', { type: 'number', class: 'form-control', value, step: 0.1 });
-  const leftVal = small(3), rightVal = small(4), midLo = small(3), midHi = small(4);
+  // Proportion inputs: a box in the formula plus a slider spanning the x̄ axis
+  // currently shown (same control as the calculators)
+  let timer = null, framePending = false;
+  const onQuery = (how) => {
+    if (how === 'drag') {
+      if (framePending) return;
+      framePending = true;
+      requestAnimationFrame(() => { framePending = false; refresh({ paths: false }); });
+    } else { clearTimeout(timer); timer = setTimeout(() => refresh({ paths: false }), 150); }
+  };
+  const query = (v, ariaLabel, limit) => linkedInput({ value: v, step: 0.01, onChange: onQuery, ariaLabel, limit });
+  const leftVal = query(3, 'x for Prop(x̄ ≤ x)'), rightVal = query(4, 'x for Prop(x̄ ≥ x)');
+  // The interval's sliders can't cross
+  const midLo = query(3, 'lower end of the interval', () => [-Infinity, midHi.get()]);
+  const midHi = query(4, 'upper end of the interval', () => [midLo.get(), Infinity]);
+  const sliderRow = (...items) => el('div', { class: 'calc-sliders' },
+    ...items.map(([lab, sl]) => el('div', { class: 'calc-slider' }, lab ? el('span', { class: 'calc-slider-label' }, lab) : null, sl)));
+  // ε slider, kept in sync with the Tolerance (ε) box in the sidebar
+  const epsSlider = el('input', { type: 'range', class: 'form-range', 'aria-label': 'tolerance ε', min: 0, max: 1, step: 0.01 });
+  epsSlider.addEventListener('input', () => {
+    const st = Number(epsSlider.step);
+    eps.set(+Number(epsSlider.value).toFixed(Math.max(0, -Math.floor(Math.log10(st) + 1e-9))));
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => { framePending = false; refresh(); });
+  });
   const out = { eps: el('span', { class: 'calc-result' }), left: el('span', { class: 'calc-result' }),
     middle: el('span', { class: 'calc-result' }), right: el('span', { class: 'calc-result' }) };
   const epsShown = el('span');
   const rows = {
-    eps: el('div', { class: 'calc-row' }, 'Prop( |x̄ − μ| ≤ ε = ', epsShown, ' ) = ', out.eps),
-    left: el('div', { class: 'calc-row' }, 'Prop( x̄ ≤ ', leftVal, ' ) = ', out.left),
-    middle: el('div', { class: 'calc-row' }, 'Prop( ', midLo, ' ≤ x̄ ≤ ', midHi, ' ) = ', out.middle),
-    right: el('div', { class: 'calc-row' }, 'Prop( x̄ ≥ ', rightVal, ' ) = ', out.right),
+    eps: el('div', {}, el('div', { class: 'calc-row' }, 'Prop( |x̄ − μ| ≤ ε = ', epsShown, ' ) = ', out.eps),
+      sliderRow(['ε', epsSlider])),
+    left: el('div', {}, el('div', { class: 'calc-row' }, 'Prop( x̄ ≤ ', leftVal.box, ' ) = ', out.left), sliderRow([null, leftVal.slider])),
+    middle: el('div', {}, el('div', { class: 'calc-row' }, 'Prop( ', midLo.box, ' ≤ x̄ ≤ ', midHi.box, ' ) = ', out.middle),
+      sliderRow(['lower', midLo.slider], ['upper', midHi.slider])),
+    right: el('div', {}, el('div', { class: 'calc-row' }, 'Prop( x̄ ≥ ', rightVal.box, ' ) = ', out.right), sliderRow([null, rightVal.slider])),
   };
   const showCalcRow = () => Object.entries(rows).forEach(([k, r]) => { r.style.display = k === calcType.get() ? '' : 'none'; });
   showCalcRow();
@@ -106,11 +133,13 @@ export function mountLLN(root) {
   let results = null;
 
   // Changing ε or the proportion settings updates the plots without re-running
-  const refresh = () => {
+  // ({ paths: false } skips the running-average plot, which only depends on ε)
+  const refresh = ({ paths = true } = {}) => {
     epsShown.textContent = Number.isFinite(eps.get()) ? String(eps.get()) : '?';
     showCalcRow();
     if (!results) return;
-    drawPaths(results);
+    syncSliders(results);
+    if (paths) drawPaths(results);
     drawHistogram(results);
     drawEcdf(results);
     drawProportions(results);
@@ -118,8 +147,22 @@ export function mountLLN(root) {
   eps.input.addEventListener('input', refresh);
   calcType.onChange(refresh);
   scale.onChange(refresh);
-  [leftVal, rightVal, midLo, midHi].forEach((i) => i.addEventListener('input', refresh));
   refresh();
+
+  // Slider ranges follow the x̄ axis shown (Fixed Scale or Zoom In); the ε
+  // slider runs from 0 to the distance from μ to the edge of that axis
+  function syncSliders(r) {
+    const [lo, hi] = histView(r).range;
+    const step = 10 ** Math.floor(Math.log10((hi - lo) / 200 || 1));
+    [leftVal, rightVal, midLo, midHi].forEach((c) => { c.setStep(step); c.setBase(lo, hi); });
+    const center = Number.isFinite(r.mu) ? r.mu : (lo + hi) / 2;
+    const e = eps.get();
+    const eMax = Math.max(Math.max(center - lo, hi - center), Number.isFinite(e) ? e : 0);
+    epsSlider.step = step;
+    epsSlider.max = +(Math.ceil(eMax / step - 1e-9) * step).toFixed(12);
+    if (Number.isFinite(e)) epsSlider.value = e;
+    epsSlider.disabled = !Number.isFinite(r.mu);
+  }
 
   // ── Simulation ─────────────────────────────────────────────────────────────
   async function run() {
@@ -189,7 +232,7 @@ export function mountLLN(root) {
 
   // Interval selected by the proportion calculation, or null
   function selectedInterval(r) {
-    const num = (i) => (i.value.trim() === '' ? NaN : Number(i.value));
+    const num = (c) => c.get();
     switch (calcType.get()) {
       case 'eps': {
         const e = eps.get();
@@ -379,7 +422,7 @@ export function mountLLN(root) {
 
   function drawProportions(r) {
     const prop = (pred) => (r.xbars.filter(pred).length / r.xbars.length).toFixed(3);
-    const num = (i) => (i.value.trim() === '' ? NaN : Number(i.value));
+    const num = (c) => c.get();
     const e = eps.get();
     out.eps.textContent = !Number.isFinite(r.mu) ? 'undefined (μ does not exist)'
       : Number.isFinite(e) ? prop((x) => Math.abs(x - r.mu) <= e) : '';

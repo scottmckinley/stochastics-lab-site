@@ -54,8 +54,10 @@ export function linkedInput({ label, ariaLabel, value, step = 0.1, min, max, onC
     const v = get();
     const lo = Math.min(base[0], ext[0], Number.isFinite(v) ? v : Infinity);
     const hi = Math.max(base[1], ext[1], Number.isFinite(v) ? v : -Infinity);
-    slider.min = lo;
-    slider.max = hi > lo ? hi : lo + step;
+    // Align the ends to the step grid so slider positions land on round values
+    const gLo = Math.floor(lo / step + 1e-9) * step, gHi = Math.ceil(hi / step - 1e-9) * step;
+    slider.min = +gLo.toFixed(12);
+    slider.max = +(gHi > gLo ? gHi : gLo + step).toFixed(12);
     slider.step = step;
     if (Number.isFinite(v)) slider.value = v;
   };
