@@ -24,12 +24,12 @@ const FAMILIES = {
   },
   geometric: {
     label: 'Geometric',
-    // start = 1: X counts trials up to and including the first success
+    // start = 1: X is the trial number of the first success
     // start = 0: X counts failures before the first success
     params: [
       { key: 'p', label: 'Probability of success (θ):', value: 0.25, min: 0, max: 1, step: 0.01, slider: [0.01, 1] },
       { key: 'start', label: 'Minimum value:', value: 1, choices: [
-        { value: 1, label: '1 &nbsp;<span class="text-muted">(trials until the first success)</span>' },
+        { value: 1, label: '1 &nbsp;<span class="text-muted">(trial number of the first success)</span>' },
         { value: 0, label: '0 &nbsp;<span class="text-muted">(failures before the first success)</span>' },
       ] },
     ],
@@ -153,7 +153,7 @@ const ESSENTIALS = {
     median: { tex: String.raw`\left\lceil \frac{\ln 2}{-\ln(1-\theta)}\right\rceil-1` },
     sd: { tex: String.raw`\sigma=\frac{\sqrt{1-\theta}}{\theta}` },
   } : {
-    density: { tex: String.raw`P(X=k)=\theta(1-\theta)^{k-1},\quad k=1,2,3,\dots`, note: '$X$ counts the trials up to and including the first success.' },
+    density: { tex: String.raw`P(X=k)=\theta(1-\theta)^{k-1},\quad k=1,2,3,\dots`, note: '$X$ is the trial number of the first success.' },
     cdf: { tex: String.raw`P(X\le k)=1-(1-\theta)^{k}`, note: 'The only way to have $X > k$ is to fail the first $k$ trials.' },
     mean: { tex: String.raw`\mu=\frac{1}{\theta}` },
     median: { tex: String.raw`\left\lceil \frac{\ln 2}{-\ln(1-\theta)}\right\rceil` },

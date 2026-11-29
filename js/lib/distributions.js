@@ -4,7 +4,7 @@
 // To add a distribution: add an entry to CATALOG (label, params with defaults,
 // sample, moments). The picker, validation and sampling pick it up automatically.
 
-import { el, numericInput, selectInput } from './ui.js';
+import { el, numericInput, selectInput, radioButtons } from './ui.js';
 import { rnorm, rbinom, rhyper, rpois, rbeta, rexp, rgamma, rt, runif, rdunif } from '../vendor/stdlib.js';
 
 const CUSTOM_MAX_K = 20;
@@ -28,6 +28,22 @@ export const CATALOG = {
       : p < 0 || p > 1 ? 'θ must be between 0 and 1.' : null),
     sample: ({ n, p }) => () => rbinom(n, p),
     moments: ({ n, p }) => ({ mu: n * p, sigma: Math.sqrt(n * p * (1 - p)) }),
+  },
+  geometric: {
+    label: 'Geometric', discrete: true,
+    // start = 1: X is the trial number of the first success
+    // start = 0: X counts the failures before the first success
+    params: [
+      { key: 'p', label: 'Probability of success (θ):', value: 0.25, min: 0, max: 1, step: 0.01 },
+      { key: 'start', label: 'Minimum value:', value: 1, choices: [
+        { value: 1, label: '1 &nbsp;<span class="text-muted">(trial number of the first success)</span>' },
+        { value: 0, label: '0 &nbsp;<span class="text-muted">(failures before the first success)</span>' },
+      ] },
+    ],
+    check: ({ p }) => (p <= 0 || p > 1 ? 'θ must be greater than 0 and at most 1.' : null),
+    // Inversion: the number of failures is ⌊ln U / ln(1 − θ)⌋
+    sample: ({ p, start }) => () => (p === 1 ? start : start + Math.floor(Math.log(1 - Math.random()) / Math.log(1 - p))),
+    moments: ({ p, start }) => ({ mu: start + (1 - p) / p, sigma: Math.sqrt(1 - p) / p }),
   },
   hypergeometric: {
     label: 'Hypergeometric', discrete: true,
@@ -168,7 +184,7 @@ export const CATALOG = {
 };
 
 const GROUPS = [
-  { group: 'Discrete', keys: ['bernoulli', 'binomial', 'hypergeometric', 'poisson', 'uniform', 'custom'] },
+  { group: 'Discrete', keys: ['bernoulli', 'binomial', 'geometric', 'hypergeometric', 'poisson', 'uniform', 'custom'] },
   { group: 'Continuous', keys: ['normal', 'beta', 'exponential', 'gamma', 't', 'cont_uniform', 'triangular'] },
 ];
 
@@ -218,6 +234,13 @@ export function customDiscreteInput() {
   return { node, get };
 }
 
+// Radio buttons for a parameter that takes one of a few values
+function choiceControl(label, choices, value) {
+  const r = radioButtons(label, choices.map((c) => ({ value: String(c.value), label: c.label })), String(value));
+  r.node.classList.add('dist-choice');
+  return { node: r.node, get: () => Number(r.get()) };
+}
+
 // Builds the "Population Distribution" controls inside `container`.
 // Returns { getSpec() } where a spec is { dist, params }.
 // `defaults` overrides starting values per distribution,
@@ -237,7 +260,10 @@ export function distributionPicker(container, { selected = 'bernoulli', defaults
       panels[key] = { panel, get: custom.get };
     } else {
       const start = (p) => (defaults[key] && p.key in defaults[key] ? defaults[key][p.key] : p.value);
-      const inputs = d.params.map((p) => ({ key: p.key, ctl: numericInput(p.label, start(p), p) }));
+      // Numeric inputs, or radio buttons for a parameter with `choices`
+      const inputs = d.params.map((p) => ({ key: p.key, ctl: p.choices
+        ? choiceControl(p.label, p.choices, start(p))
+        : numericInput(p.label, start(p), p) }));
       inputs.forEach((i) => panel.append(i.ctl.node));
       panels[key] = { panel, get: () => Object.fromEntries(inputs.map((i) => [i.key, i.ctl.get()])) };
     }
