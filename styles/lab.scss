@@ -132,3 +132,9 @@ h5, .h5 { font-size: 14px; }
 .lab-radio div { display: flex; align-items: flex-start; gap: 2px; }
 .lab-radio div input { margin-top: 4px; flex: none; }
 .contingency-params { margin-bottom: 24px; }
+
+// Data upload
+.data-status { font-size: 13px; margin: -6px 0 12px; }
+.data-ok { color: #3c763d; }
+.data-warn { color: #8a6d3b; margin-top: 4px; }
+.preview-table th, .preview-table td { white-space: nowrap; }

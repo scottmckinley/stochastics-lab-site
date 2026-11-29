@@ -2,11 +2,30 @@
 title: "One-sample analysis"
 ---
 
-Upload data for summary statistics, histograms, and box plots.
+Upload a CSV file and choose a numeric column to see its data points,
+histogram, empirical CDF and summary statistics. Your file is read in your
+own browser and is never uploaded anywhere.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/oneSample.js. -->
+```{=html}
+<div id="one-sample-app"></div>
+<script type="module">
+  import { mountOneSample } from "../js/modules/oneSample.js";
+  mountOneSample(document.getElementById("one-sample-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+::: {.callout-tip}
+## Try this
+Compare the mean and the median. If they differ noticeably, what does the
+histogram look like, and which one better describes a "typical" value?
+:::
 :::
