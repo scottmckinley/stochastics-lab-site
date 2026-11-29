@@ -298,7 +298,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
 
     window.Plotly.react(densPlot, [
       { type: 'bar', x: xs, y: probs, width: barW, marker: { color: xs.map((x) => (sel(x) ? COLORS.coral : COLORS.steelblue)), opacity: 0.7 },
-        text: xs.map((x, i) => `x: ${x}<br>P(X = x): ${probs[i].toFixed(2)}`), textposition: 'none', hovertemplate: '%{text}<extra></extra>' },
+        text: xs.map((x, i) => `x: ${x}<br>P(X = x): ${probs[i].toFixed(3)}`), textposition: 'none', hovertemplate: '%{text}<extra></extra>' },
       { type: 'scatter', mode: 'markers', x: xs, y: probs, marker: { color: 'darkblue', size: 3 }, hoverinfo: 'skip' },
     ], baseLayout({
       title: { text: title, font: { size: 14 } },
@@ -322,7 +322,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     window.Plotly.react(cdfPlot, [
       { type: 'scatter', mode: 'lines', x: sx, y: sy, line: { color: COLORS.steelblue, width: 1.5 }, hoverinfo: 'skip' },
       { type: 'scatter', mode: 'markers', x: xs, y: cdf, marker: { color: COLORS.steelblue, size: 4 },
-        text: xs.map((x, i) => `x: ${x}<br>F(x): ${cdf[i].toFixed(2)}`), hovertemplate: '%{text}<extra></extra>' },
+        text: xs.map((x, i) => `x: ${x}<br>F(x): ${cdf[i].toFixed(3)}`), hovertemplate: '%{text}<extra></extra>' },
     ], cdfLayout(xr, shapes.filter(validShape), { tickvals }), plotConfig);
   }
 
@@ -351,7 +351,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
       area((x) => !sel(x), 'rgba(70,130,180,0.3)'),
       area(sel, 'rgba(255,127,80,0.5)'),
       { type: 'scatter', mode: 'lines', x: xs, y: dens, line: { color: COLORS.steelblue, width: 2 },
-        hovertemplate: 'x: %{x:.4f}<br>f(x): %{y:.4f}<extra></extra>' },
+        hovertemplate: 'x: %{x:.3f}<br>f(x): %{y:.3f}<extra></extra>' },
     ], baseLayout({
       title: { text: title, font: { size: 14 } },
       margin: { l: 60, r: 20, t: 40, b: 45 },
@@ -368,7 +368,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     else shapes = guides(lo, hi, F(num(midLo)), F(num(midHi)), num(midLo), num(midHi));
     window.Plotly.react(cdfPlot, [
       { type: 'scatter', mode: 'lines', x: xs, y: cdf, line: { color: COLORS.steelblue, width: 2 },
-        hovertemplate: 'x: %{x:.4f}<br>F(x): %{y:.4f}<extra></extra>' },
+        hovertemplate: 'x: %{x:.3f}<br>F(x): %{y:.3f}<extra></extra>' },
     ], cdfLayout([lo, hi], shapes.filter(validShape)), plotConfig);
   }
 
@@ -423,7 +423,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
   }
 
   // ── Generate Samples ───────────────────────────────────────────────────────
-  const PREVIEW_ROWS = 10, PREVIEW_COLS = 12;
+  const PREVIEW_ROWS = 30, PREVIEW_COLS = 12;
   let samples = null; // { columns: [Float64Array], title, file }
 
   async function generate() {
