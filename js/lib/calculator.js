@@ -1,0 +1,280 @@
+// Shared engine for the probability calculators (discrete and continuous).
+//
+// A calculator is defined by a set of families. Each family supplies:
+//   label, params [{key, label, value, min, max, step}], check(p) → error | null,
+//   title(p), moments(p) → { mean, variance } (NaN where undefined),
+//   cdf(p, x),
+//   discrete:   support(p) → array of integers, pmf(p, x)
+//   continuous: range(p) → [lo, hi], pdf(p, x), quantile(p, q)
+
+import { el, well, numericInput, selectInput, radioButtons, placeholder } from './ui.js';
+import { loadPlotly, COLORS, baseLayout, axisStyle } from './plots.js';
+
+const RESTRICTIONS = {
+  none: null,
+  middle95: { lo: 0.025, hi: 0.975, label: 'Middle 95%' },
+  middle99: { lo: 0.005, hi: 0.995, label: 'Middle 99%' },
+  middle999: { lo: 0.0005, hi: 0.9995, label: 'Middle 99.9%' },
+};
+const plotConfig = { responsive: true, displayModeBar: false };
+const GUIDE = { color: 'rgba(255,127,80,0.4)', width: 1.5 };
+const BAR = { color: COLORS.coral, width: 3 };
+const clamp01 = (p) => Math.min(1, Math.max(0, p));
+const fmt4 = (v) => (Number.isFinite(v) ? String(+v.toFixed(4)) : 'Undefined');
+
+export function mountCalculator(root, { kind, families, selected, calcDefaults }) {
+  const discrete = kind === 'discrete';
+
+  // ── Sidebar ────────────────────────────────────────────────────────────────
+  const side = well('Distribution Selection');
+  const select = selectInput('Choose Distribution:',
+    Object.entries(families).map(([value, f]) => ({ value, label: f.label })), selected);
+  side.append(select.node);
+  const panels = {};
+  for (const [key, f] of Object.entries(families)) {
+    const panel = el('div', { style: 'display:none' });
+    const inputs = f.params.map((p) => ({ key: p.key, ctl: numericInput(p.label, p.value, p) }));
+    inputs.forEach((i) => { panel.append(i.ctl.node); i.ctl.input.addEventListener('input', schedule); });
+    panels[key] = { panel, get: () => Object.fromEntries(inputs.map((i) => [i.key, i.ctl.get()])) };
+    side.append(panel);
+  }
+  const calcBtn = el('button', { type: 'button', class: 'btn btn-primary', onclick: () => draw() }, 'Calculate');
+  const restriction = selectInput('Range Restriction:', [
+    { value: 'none', label: 'No restriction' },
+    { value: 'middle95', label: 'Middle 95%' },
+    { value: 'middle99', label: 'Middle 99%' },
+    { value: 'middle999', label: 'Middle 99.9%' },
+  ], 'none');
+  side.append(calcBtn, el('br'), el('br'), restriction.node);
+
+  // ── Main panel ─────────────────────────────────────────────────────────────
+  const errorBox = el('div', { class: 'lab-error', style: 'display:none' });
+  const densPlot = el('div', { style: 'height:280px' });
+  const cdfPlot = el('div', { style: 'height:280px' });
+  const summary = el('div');
+  const calcType = radioButtons(null, [
+    { label: 'Left Tail', value: 'left' },
+    { label: 'Middle Interval', value: 'middle' },
+    { label: 'Right Tail', value: 'right' },
+  ], 'left', { inline: true });
+  const box = (v) => el('input', { type: 'number', class: 'form-control', value: v, step: discrete ? 1 : 0.1, oninput: schedule });
+  const leftIn = box(calcDefaults.left), rightIn = box(calcDefaults.right);
+  const midLo = box(calcDefaults.lower), midHi = box(calcDefaults.upper);
+  const out = { left: el('span', { class: 'calc-result' }), right: el('span', { class: 'calc-result' }), middle: el('span', { class: 'calc-result' }) };
+  const rows = {
+    left: el('div', { class: 'calc-row' }, 'P( X ≤ ', leftIn, ' ) = ', out.left),
+    middle: el('div', { class: 'calc-row' }, 'P( ', midLo, ' ≤ X ≤ ', midHi, ' ) = ', out.middle),
+    right: el('div', { class: 'calc-row' }, 'P( X ≥ ', rightIn, ' ) = ', out.right),
+  };
+
+  const main = el('div', { class: 'g-col-12 g-col-lg-8' }, well(null, null,
+    el('h4', {}, discrete ? 'Probability Mass Function' : 'Probability Density Function'),
+    errorBox, densPlot,
+    el('h4', {}, 'Cumulative Distribution Function'), cdfPlot, el('br'),
+    el('div', { class: 'grid' },
+      el('div', { class: 'g-col-12 g-col-md-4' }, el('h5', {}, 'Summary Statistics'), summary),
+      el('div', { class: 'g-col-12 g-col-md-8' }, el('h5', {}, 'Probability Calculations'),
+        calcType.node, ...Object.values(rows)))));
+  root.replaceChildren(el('div', { class: 'grid', style: 'align-items:start' },
+    el('div', { class: 'g-col-12 g-col-lg-4' }, side), main));
+
+  const showPanel = () => {
+    for (const [k, p] of Object.entries(panels)) p.panel.style.display = k === select.get() ? '' : 'none';
+  };
+  select.input.addEventListener('change', () => { showPanel(); draw(); });
+  restriction.input.addEventListener('change', () => draw());
+  calcType.onChange(() => draw());
+  showPanel();
+
+  // Redraw shortly after typing stops
+  let timer = null;
+  function schedule() { clearTimeout(timer); timer = setTimeout(draw, 150); }
+
+  const num = (i) => (i.value.trim() === '' ? NaN : Number(i.value));
+
+  // ── Drawing ────────────────────────────────────────────────────────────────
+  async function draw() {
+    const fam = families[select.get()];
+    const p = panels[select.get()].get();
+    const err = Object.values(p).some((v) => !Number.isFinite(v)) ? 'Please fill in every parameter.' : fam.check(p);
+    for (const r of Object.entries(rows)) r[1].style.display = r[0] === calcType.get() ? '' : 'none';
+    if (err) {
+      errorBox.textContent = `Invalid parameters: ${err}`;
+      errorBox.style.display = '';
+      [densPlot, cdfPlot].forEach((d) => { d.style.visibility = 'hidden'; });
+      summary.replaceChildren();
+      Object.values(out).forEach((o) => { o.textContent = '—'; });
+      return;
+    }
+    errorBox.style.display = 'none';
+    [densPlot, cdfPlot].forEach((d) => { d.style.visibility = ''; });
+    await loadPlotly();
+    [densPlot, cdfPlot].forEach((d) => { if (!d.classList.contains('js-plotly-plot')) d.replaceChildren(); });
+    if (discrete) drawDiscrete(fam, p); else drawContinuous(fam, p);
+    drawSummary(fam, p);
+    drawProbabilities(fam, p);
+  }
+
+  // Selected region as a predicate on x
+  function selection() {
+    switch (calcType.get()) {
+      case 'left': { const v = num(leftIn); return (x) => x <= v; }
+      case 'right': { const v = num(rightIn); return (x) => x >= v; }
+      default: { const a = num(midLo), b = num(midHi); return (x) => x >= a && x <= b; }
+    }
+  }
+
+  // Coral guide lines on the CDF: L-shapes from the y-axis to each endpoint,
+  // and a thick bar on the y-axis spanning the probability.
+  function guides(xMin, xMax, lowerF, upperF, lowerX, upperX) {
+    const s = [];
+    const seg = (x0, y0, x1, y1, line = GUIDE) => s.push({ type: 'line', x0, y0, x1, y1, line });
+    if (lowerX !== null) { seg(xMin, lowerF, lowerX, lowerF); seg(lowerX, 0, lowerX, lowerF); }
+    if (upperX !== null) { seg(xMin, upperF, upperX, upperF); seg(upperX, 0, upperX, upperF); }
+    else seg(xMin, 1, xMax, 1);
+    seg(xMin, lowerF, xMin, Math.max(lowerF, upperF), BAR);
+    return s;
+  }
+
+  function cdfLayout(xRange, shapes, extraX = {}) {
+    return baseLayout({
+      margin: { l: 60, r: 20, t: 10, b: 45 },
+      hoverlabel: { bgcolor: 'white' },
+      xaxis: axisStyle({ title: { text: 'x' }, range: xRange, ...extraX }),
+      yaxis: axisStyle({ title: { text: 'F(x) = P(X ≤ x)' }, range: [-0.02, 1.02], tickvals: [0, 0.25, 0.5, 0.75, 1] }),
+      shapes,
+    });
+  }
+
+  function drawDiscrete(fam, p) {
+    let xs = fam.support(p);
+    let cdf = xs.map((x) => fam.cdf(p, x));
+    let title = fam.title(p);
+    const rr = RESTRICTIONS[restriction.get()];
+    if (rr) {
+      let lo = cdf.findIndex((c) => c >= rr.lo);
+      if (lo < 0) lo = 0;
+      let hi = -1;
+      cdf.forEach((c, i) => { if (c <= rr.hi) hi = i; });
+      if (hi < 0) hi = xs.length - 1;
+      if (hi < lo) hi = lo;
+      xs = xs.slice(lo, hi + 1);
+      cdf = cdf.slice(lo, hi + 1);
+      const coverage = xs.reduce((a, x) => a + fam.pmf(p, x), 0) * 100;
+      title += ` (${rr.label}: ${coverage.toFixed(1)}% of probability mass)`;
+    }
+    const probs = xs.map((x) => fam.pmf(p, x));
+    const sel = selection();
+    const tickvals = integerTicks(xs);
+    const xr = [xs[0] - 0.6, xs[xs.length - 1] + 0.6];
+
+    window.Plotly.react(densPlot, [
+      { type: 'bar', x: xs, y: probs, width: 0.6, marker: { color: xs.map((x) => (sel(x) ? COLORS.coral : COLORS.steelblue)), opacity: 0.7 },
+        text: xs.map((x, i) => `x: ${x}<br>P(X = x): ${probs[i].toFixed(2)}`), textposition: 'none', hovertemplate: '%{text}<extra></extra>' },
+      { type: 'scatter', mode: 'markers', x: xs, y: probs, marker: { color: 'darkblue', size: 3 }, hoverinfo: 'skip' },
+    ], baseLayout({
+      title: { text: title, font: { size: 14 } },
+      margin: { l: 60, r: 20, t: 40, b: 45 },
+      hoverlabel: { bgcolor: 'white' },
+      xaxis: axisStyle({ title: { text: 'x' }, tickvals, range: xr }),
+      yaxis: axisStyle({ title: { text: 'P(X = x)' } }),
+    }), plotConfig);
+
+    // CDF: horizontal steps (no vertical jumps) and a dot at each value
+    const sx = [], sy = [];
+    xs.forEach((x, i) => { if (i < xs.length - 1) { sx.push(x, xs[i + 1], null); sy.push(cdf[i], cdf[i], null); } });
+    // F at a point, read off the plotted values (0 below, 1 above)
+    const F = (q) => (q < xs[0] ? 0 : q >= xs[xs.length - 1] ? 1 : cdf[xs.filter((x) => x <= q).length - 1]);
+    let shapes;
+    const xMin = xs[0], xMax = xs[xs.length - 1];
+    if (calcType.get() === 'left') shapes = guides(xMin, xMax, 0, F(num(leftIn)), null, num(leftIn));
+    else if (calcType.get() === 'right') shapes = guides(xMin, xMax, F(num(rightIn) - 1), 1, num(rightIn), null);
+    else shapes = guides(xMin, xMax, F(num(midLo) - 1), F(num(midHi)), num(midLo), num(midHi));
+    window.Plotly.react(cdfPlot, [
+      { type: 'scatter', mode: 'lines', x: sx, y: sy, line: { color: COLORS.steelblue, width: 1.5 }, hoverinfo: 'skip' },
+      { type: 'scatter', mode: 'markers', x: xs, y: cdf, marker: { color: COLORS.steelblue, size: 4 },
+        text: xs.map((x, i) => `x: ${x}<br>F(x): ${cdf[i].toFixed(2)}`), hovertemplate: '%{text}<extra></extra>' },
+    ], cdfLayout(xr, shapes.filter(validShape), { tickvals }), plotConfig);
+  }
+
+  function drawContinuous(fam, p) {
+    let [lo, hi] = fam.range(p);
+    let title = fam.title(p);
+    const rr = RESTRICTIONS[restriction.get()];
+    if (rr) {
+      lo = Math.max(lo, fam.quantile(p, rr.lo));
+      hi = Math.min(hi, fam.quantile(p, rr.hi));
+      title += ` (${rr.label})`;
+    }
+    // 500 grid points plus the exact query endpoints, so shading edges are sharp
+    const grid = Array.from({ length: 500 }, (_, i) => lo + ((hi - lo) * i) / 499);
+    const extra = [num(leftIn), num(rightIn), num(midLo), num(midHi)].filter((v) => v > lo && v < hi);
+    const xs = [...new Set([...grid, ...extra])].sort((a, b) => a - b);
+    const dens = xs.map((x) => { const d = fam.pdf(p, x); return Number.isFinite(d) ? d : null; });
+    const sel = selection();
+    const area = (pred, color) => ({
+      type: 'scatter', mode: 'lines', x: xs, y: xs.map((x, i) => (pred(x) ? dens[i] : 0)), fill: 'tozeroy',
+      fillcolor: color, line: { width: 0 }, hoverinfo: 'skip',
+    });
+    window.Plotly.react(densPlot, [
+      area((x) => !sel(x), 'rgba(70,130,180,0.3)'),
+      area(sel, 'rgba(255,127,80,0.5)'),
+      { type: 'scatter', mode: 'lines', x: xs, y: dens, line: { color: COLORS.steelblue, width: 2 },
+        hovertemplate: 'x: %{x:.4f}<br>f(x): %{y:.4f}<extra></extra>' },
+    ], baseLayout({
+      title: { text: title, font: { size: 14 } },
+      margin: { l: 60, r: 20, t: 40, b: 45 },
+      hoverlabel: { bgcolor: 'white' },
+      xaxis: axisStyle({ title: { text: 'x' }, range: [lo, hi] }),
+      yaxis: axisStyle({ title: { text: 'f(x)' }, rangemode: 'tozero' }),
+    }), plotConfig);
+
+    const cdf = xs.map((x) => fam.cdf(p, x));
+    const F = (q) => clamp01(fam.cdf(p, q));
+    let shapes;
+    if (calcType.get() === 'left') shapes = guides(lo, hi, 0, F(num(leftIn)), null, num(leftIn));
+    else if (calcType.get() === 'right') shapes = guides(lo, hi, F(num(rightIn)), 1, num(rightIn), null);
+    else shapes = guides(lo, hi, F(num(midLo)), F(num(midHi)), num(midLo), num(midHi));
+    window.Plotly.react(cdfPlot, [
+      { type: 'scatter', mode: 'lines', x: xs, y: cdf, line: { color: COLORS.steelblue, width: 2 },
+        hovertemplate: 'x: %{x:.4f}<br>F(x): %{y:.4f}<extra></extra>' },
+    ], cdfLayout([lo, hi], shapes.filter(validShape)), plotConfig);
+  }
+
+  function drawSummary(fam, p) {
+    const { mean, variance } = fam.moments(p);
+    summary.replaceChildren(el('table', { class: 'lab-table' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Statistic'), el('th', {}, 'Value'))),
+      el('tbody', {},
+        el('tr', {}, el('td', {}, 'Mean (μ)'), el('td', {}, fmt4(mean))),
+        el('tr', {}, el('td', {}, 'Variance (σ²)'), el('td', {}, fmt4(variance))),
+        el('tr', {}, el('td', {}, 'Standard Deviation (σ)'), el('td', {}, fmt4(Math.sqrt(variance)))))));
+  }
+
+  function drawProbabilities(fam, p) {
+    const fmt = (v) => (Number.isFinite(v) ? clamp01(v).toFixed(3) : '');
+    // Discrete: P(X ≥ v) = 1 − F(⌈v⌉ − 1); P(a ≤ X ≤ b) = F(b) − F(⌈a⌉ − 1)
+    // Continuous: P(X ≥ v) = 1 − F(v);    P(a ≤ X ≤ b) = F(b) − F(a)
+    const below = (v) => (discrete ? fam.cdf(p, Math.ceil(v) - 1) : fam.cdf(p, v));
+    const a = num(midLo), b = num(midHi);
+    out.left.textContent = fmt(fam.cdf(p, num(leftIn)));
+    out.right.textContent = fmt(1 - below(num(rightIn)));
+    out.middle.textContent = !(Number.isFinite(a) && Number.isFinite(b)) ? '' : a > b ? '0.000' : fmt(fam.cdf(p, b) - below(a));
+  }
+
+  draw();
+}
+
+const validShape = (s) => [s.x0, s.x1, s.y0, s.y1].every(Number.isFinite);
+
+// Integer tick positions: every value for short ranges, else every 5, 10, or
+// a round step giving about 10 labels (as in the original app)
+function integerTicks(xs) {
+  const lo = xs[0], hi = xs[xs.length - 1], range = hi - lo;
+  let step;
+  if (range <= 20) step = 1;
+  else if (range <= 50) step = 5;
+  else if (range <= 100) step = 10;
+  else { const raw = range / 10; const mag = 10 ** Math.floor(Math.log10(raw)); step = Math.round(raw / mag) * mag; }
+  return xs.filter((x) => x % step === 0);
+}
