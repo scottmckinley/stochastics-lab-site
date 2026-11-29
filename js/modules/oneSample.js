@@ -9,7 +9,7 @@ export function mountOneSample(root) {
   // ── Sidebar ────────────────────────────────────────────────────────────────
   const column = columnPicker('Select Column to Analyze:');
   const source = dataSource({ onLoad: (data) => {
-    column.update(data);
+    column.update(data, data?.defaults.oneSample);
     preview.replaceChildren(data ? dataPreview(data) : placeholder('Choose a CSV file to see its first rows.'));
     if (analyzed) analyze();
   } });

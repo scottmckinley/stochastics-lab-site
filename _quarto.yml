@@ -4,6 +4,7 @@ project:
   resources:
     - js/**
     - images/**
+    - data/**
 
 website:
   title: "The Stochastics Laboratory"

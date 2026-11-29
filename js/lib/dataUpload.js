@@ -8,9 +8,21 @@
 import { el, selectInput } from './ui.js';
 
 // Built-in example datasets offered next to the file chooser. To add one, put
-// the CSV in data/ and list it here, e.g.
-//   { file: 'baseball.csv', label: 'Baseball: hitting % and win %' }
-export const EXAMPLES = [];
+// the CSV in data/ and list it here. `default: true` loads it when an Analysis
+// page opens; `columns` gives each tool's starting column(s).
+export const EXAMPLES = [
+  {
+    file: 'd1-volleyball.csv',
+    label: 'NCAA D1 volleyball teams (hitting %, serve score, win %)',
+    default: true,
+    columns: { oneSample: 'Win.Pct', correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' } },
+  },
+  {
+    file: 'mlb-team-batting.csv',
+    label: 'MLB team batting (runs, BA, OBP, SLG, …)',
+    columns: { oneSample: 'R', correlation: { x: 'OBP', y: 'R' } },
+  },
+];
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const MISSING = new Set(['', 'na', 'n/a', 'nan', 'null', 'none', '.', '-']);
@@ -79,7 +91,7 @@ export function buildTable(rawRows, name) {
       missing: raw.filter(isMissing).length,
     };
   });
-  return { name, columns, rows: body, nRows: body.length, warnings };
+  return { name, columns, rows: body, nRows: body.length, warnings, defaults: {} };
 }
 
 // ── UI pieces ────────────────────────────────────────────────────────────────
@@ -102,8 +114,19 @@ export function dataSource({ onLoad }) {
   };
   // A failed load clears the previous data so nothing stale stays on screen
   const fail = (msg) => { status.replaceChildren(el('div', { class: 'lab-error' }, msg)); current = null; onLoad(null); };
-  const load = (text, name) => {
-    try { show(buildTable(parseCSV(text), name)); } catch (e) { fail(`Couldn’t read “${name}”: ${e.message}`); }
+  const load = (text, name, example) => {
+    try {
+      const data = buildTable(parseCSV(text), name);
+      if (example) data.defaults = example.columns || {};
+      show(data);
+    } catch (e) { fail(`Couldn’t read “${name}”: ${e.message}`); }
+  };
+  const loadExample = async (e) => {
+    try {
+      const res = await fetch(new URL(`../../data/${e.file}`, import.meta.url));
+      if (!res.ok) throw new Error(res.statusText);
+      load(await res.text(), e.label, e);
+    } catch (err) { fail(`Couldn’t load the example: ${err.message}`); }
   };
 
   file.addEventListener('change', () => {
@@ -115,32 +138,32 @@ export function dataSource({ onLoad }) {
 
   const parts = [el('div', { class: 'lab-input' }, el('label', { for: id }, 'Choose CSV File:'), file)];
   if (EXAMPLES.length) {
+    const start = EXAMPLES.find((e) => e.default);
     const ex = selectInput('Or use an example dataset:',
-      [{ value: '', label: '—' }, ...EXAMPLES.map((e) => ({ value: e.file, label: e.label }))], '');
-    ex.input.addEventListener('change', async () => {
+      [{ value: '', label: '—' }, ...EXAMPLES.map((e) => ({ value: e.file, label: e.label }))], start ? start.file : '');
+    ex.input.addEventListener('change', () => {
       const e = EXAMPLES.find((x) => x.file === ex.get());
-      if (!e) return;
-      try {
-        const res = await fetch(new URL(`../../data/${e.file}`, import.meta.url));
-        if (!res.ok) throw new Error(res.statusText);
-        load(await res.text(), e.label);
-      } catch (err) { fail(`Couldn’t load the example: ${err.message}`); }
+      if (e) { file.value = ''; loadExample(e); }
     });
+    // Choosing a file of your own clears the example menu
+    file.addEventListener('change', () => { ex.set(''); });
     parts.push(ex.node);
+    if (start) setTimeout(() => loadExample(start), 0);
   }
   parts.push(status);
   return { node: el('div', {}, ...parts), get: () => current };
 }
 
 // Column menu. filter(column) chooses which columns appear (e.g. numeric only).
+// update(data, preferred) selects `preferred` when that column exists.
 export function columnPicker(label, { filter = (c) => c.numeric, empty = 'No numeric columns found' } = {}) {
   const sel = selectInput(label, [{ value: '', label: '(load a file first)' }], '');
-  const update = (data) => {
+  const update = (data, preferred) => {
     const cols = data ? data.columns.filter(filter) : [];
     sel.input.replaceChildren(...(cols.length
       ? cols.map((c) => el('option', { value: c.name }, c.name))
       : [el('option', { value: '' }, data ? empty : '(load a file first)')]));
-    sel.input.value = cols.length ? cols[0].name : '';
+    sel.input.value = cols.some((c) => c.name === preferred) ? preferred : cols.length ? cols[0].name : '';
   };
   return { node: sel.node, input: sel.input, get: () => sel.get(), update };
 }
