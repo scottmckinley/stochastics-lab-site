@@ -94,6 +94,11 @@ export function buildTable(rawRows, name) {
   return { name, columns, rows: body, nRows: body.length, warnings, defaults: {} };
 }
 
+// One entry per row of the file: the number, or NaN where the entry is missing
+// or not a number. Keeps rows lined up when pairing two columns.
+export const rowNumbers = (col) =>
+  col.raw.map((v) => (MISSING.has(v.toLowerCase()) ? NaN : Number(v)));
+
 // ── UI pieces ────────────────────────────────────────────────────────────────
 
 // File chooser (+ example menu). Calls onLoad(data) whenever new data arrives.
