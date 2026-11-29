@@ -174,7 +174,7 @@ const GROUPS = [
 
 // Custom discrete table: number of values, then a values/weights table.
 // Weights need not sum to one; they are normalized when sampling.
-function customDiscreteInput() {
+export function customDiscreteInput() {
   const k = numericInput('Number of values:', 5, { min: 1, max: CUSTOM_MAX_K, step: 1 });
   const tableHolder = el('div');
   const sumCell = el('td', { style: 'text-align:center' }, '');

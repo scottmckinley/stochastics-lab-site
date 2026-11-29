@@ -10,8 +10,14 @@
 //   continuous: range(p) → [lo, hi], pdf(p, x), quantile(p, q)
 //   essentials: { density, cdf, mean, median, sd } — each { tex, note? } (LaTeX
 //               shown in the Distribution Essentials box; tex may be null)
+//   sample(p) → () => one random draw (used by Generate Samples)
+// Optional:
+//   customInput() → { node, get } replaces the numeric parameter inputs
+//                   (e.g. a values/weights table); get() returns the params
+//   below(p, x) → P(X < x); defaults to F(⌈x⌉ − 1) for integer-valued families
 
-import { el, well, selectInput, radioButtons, tex } from './ui.js';
+import { el, well, selectInput, radioButtons, tex, numericInput, actionButton, errorMessage, confirmLargeRun } from './ui.js';
+import { downloadCSV } from './stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle } from './plots.js';
 
 const RESTRICTIONS = {
@@ -92,6 +98,14 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
   const panels = {};
   for (const [key, f] of Object.entries(families)) {
     const panel = el('div', { style: 'display:none' });
+    if (f.customInput) {
+      const c = f.customInput();
+      panel.append(c.node);
+      panel.addEventListener('input', () => onInput('type'));
+      panels[key] = { panel, get: c.get, updateRanges: () => {} };
+      side.append(panel);
+      continue;
+    }
     const inputs = f.params.map((d) => ({ d, ctl: linkedInput({ label: d.label, value: d.value, step: d.step ?? 0.1,
       min: d.min, max: d.max, onChange: onInput }) }));
     inputs.forEach((i) => panel.append(i.ctl.node));
@@ -116,6 +130,16 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
   ], 'none');
   side.append(restriction.node);
   const essentials = el('div', { class: 'well essentials' });
+
+  // Generate Samples: draws from the selected distribution, one column per
+  // experiment, for students to download as a CSV
+  const genN = numericInput('Number of Experiments:', 10, { min: 1, max: 10000, step: 1 });
+  const genSize = numericInput('Number of Samples per Experiment:', 30, { min: 1, max: 10000, step: 1 });
+  const genMsg = el('div');
+  const genBtn = actionButton('Run Experiments!', () => generate());
+  const generateWell = well('Generate Samples',
+    'Draw random samples from the distribution above. Each experiment becomes one column of the CSV file.',
+    genN.node, genSize.node, genBtn, genMsg);
 
   // ── Main panel ─────────────────────────────────────────────────────────────
   const errorBox = el('div', { class: 'lab-error', style: 'display:none' });
@@ -143,6 +167,13 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     right: el('div', {}, el('div', { class: 'calc-row' }, 'P( X ≥ ', rightIn.box, ' ) = ', out.right), sliderRow([null, rightIn])),
   };
 
+  const samplesInfo = el('p');
+  const samplesTable = el('div', { style: 'overflow-x:auto; max-width:100%' });
+  const samplesDownload = el('button', { type: 'button', class: 'btn btn-success', onclick: () => downloadSamples() },
+    'Download CSV');
+  const samplesWell = well('Generated Samples', null, samplesInfo, samplesTable, samplesDownload);
+  samplesWell.style.display = 'none';
+
   const main = el('div', { class: 'g-col-12 g-col-lg-8' }, well(null, null,
     el('h4', {}, discrete ? 'Probability Mass Function' : 'Probability Density Function'),
     errorBox, densPlot,
@@ -150,9 +181,9 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     el('div', { class: 'grid' },
       el('div', { class: 'g-col-12 g-col-md-4' }, el('h5', {}, 'Summary Statistics'), summary),
       el('div', { class: 'g-col-12 g-col-md-8' }, el('h5', {}, 'Probability Calculations'),
-        calcType.node, ...Object.values(rows)))));
+        calcType.node, ...Object.values(rows)))), samplesWell);
   root.replaceChildren(el('div', { class: 'grid', style: 'align-items:start' },
-    el('div', { class: 'g-col-12 g-col-lg-4' }, side, essentials), main));
+    el('div', { class: 'g-col-12 g-col-lg-4' }, side, generateWell, essentials), main));
 
   const showPanel = () => {
     for (const [k, p] of Object.entries(panels)) p.panel.style.display = k === select.get() ? '' : 'none';
@@ -183,7 +214,8 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     const fam = families[select.get()];
     const p = panels[select.get()].get();
     panels[select.get()].updateRanges();
-    const err = Object.values(p).some((v) => !Number.isFinite(v)) ? 'Please fill in every parameter.' : fam.check(p);
+    const err = !fam.customInput && Object.values(p).some((v) => !Number.isFinite(v))
+      ? 'Please fill in every parameter.' : fam.check(p);
     for (const r of Object.entries(rows)) r[1].style.display = r[0] === calcType.get() ? '' : 'none';
     if (err) {
       errorBox.textContent = `Invalid parameters: ${err}`;
@@ -254,12 +286,18 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     }
     const probs = xs.map((x) => fam.pmf(p, x));
     const sel = selection();
-    const tickvals = integerTicks(xs);
-    [leftIn, rightIn, midLo, midHi].forEach((c) => c.setBase(xs[0], xs[xs.length - 1]));
-    const xr = [xs[0] - 0.6, xs[xs.length - 1] + 0.6];
+    // Whole-number values use the original tick rules; other values (custom
+    // distributions) get a tick at each value when there are few of them
+    const integers = xs.every(Number.isInteger);
+    const tickvals = integers ? integerTicks(xs) : xs.length <= 20 ? xs : undefined;
+    const gap = xs.length > 1 ? Math.min(...xs.slice(1).map((x, i) => x - xs[i])) : 1;
+    const barW = 0.6 * gap;
+    const qStep = integers ? 1 : niceStep(xs[0], xs[xs.length - 1]);
+    [leftIn, rightIn, midLo, midHi].forEach((c) => { c.setStep(qStep); c.setBase(xs[0], xs[xs.length - 1]); });
+    const xr = [xs[0] - gap, xs[xs.length - 1] + gap];
 
     window.Plotly.react(densPlot, [
-      { type: 'bar', x: xs, y: probs, width: 0.6, marker: { color: xs.map((x) => (sel(x) ? COLORS.coral : COLORS.steelblue)), opacity: 0.7 },
+      { type: 'bar', x: xs, y: probs, width: barW, marker: { color: xs.map((x) => (sel(x) ? COLORS.coral : COLORS.steelblue)), opacity: 0.7 },
         text: xs.map((x, i) => `x: ${x}<br>P(X = x): ${probs[i].toFixed(2)}`), textposition: 'none', hovertemplate: '%{text}<extra></extra>' },
       { type: 'scatter', mode: 'markers', x: xs, y: probs, marker: { color: 'darkblue', size: 3 }, hoverinfo: 'skip' },
     ], baseLayout({
@@ -273,13 +311,14 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     // CDF: horizontal steps (no vertical jumps) and a dot at each value
     const sx = [], sy = [];
     xs.forEach((x, i) => { if (i < xs.length - 1) { sx.push(x, xs[i + 1], null); sy.push(cdf[i], cdf[i], null); } });
-    // F at a point, read off the plotted values (0 below, 1 above)
-    const F = (q) => (q < xs[0] ? 0 : q >= xs[xs.length - 1] ? 1 : cdf[xs.filter((x) => x <= q).length - 1]);
+    // Guides use F(x) = P(X ≤ x) and P(X < x) for the lower ends
+    const F = (q) => clamp01(fam.cdf(p, q));
+    const B = (q) => clamp01(below(fam, p, q));
     let shapes;
     const xMin = xs[0], xMax = xs[xs.length - 1];
     if (calcType.get() === 'left') shapes = guides(xMin, xMax, 0, F(num(leftIn)), null, num(leftIn));
-    else if (calcType.get() === 'right') shapes = guides(xMin, xMax, F(num(rightIn) - 1), 1, num(rightIn), null);
-    else shapes = guides(xMin, xMax, F(num(midLo) - 1), F(num(midHi)), num(midLo), num(midHi));
+    else if (calcType.get() === 'right') shapes = guides(xMin, xMax, B(num(rightIn)), 1, num(rightIn), null);
+    else shapes = guides(xMin, xMax, B(num(midLo)), F(num(midHi)), num(midLo), num(midHi));
     window.Plotly.react(cdfPlot, [
       { type: 'scatter', mode: 'lines', x: sx, y: sy, line: { color: COLORS.steelblue, width: 1.5 }, hoverinfo: 'skip' },
       { type: 'scatter', mode: 'markers', x: xs, y: cdf, marker: { color: COLORS.steelblue, size: 4 },
@@ -383,15 +422,91 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
       row('Standard Deviation', e.sd, 'sd'));
   }
 
+  // ── Generate Samples ───────────────────────────────────────────────────────
+  const PREVIEW_ROWS = 10, PREVIEW_COLS = 12;
+  let samples = null; // { columns: [Float64Array], title, file }
+
+  async function generate() {
+    genMsg.replaceChildren();
+    const key = select.get();
+    const fam = families[key];
+    const p = panels[key].get();
+    const err = (!fam.customInput && Object.values(p).some((v) => !Number.isFinite(v)) ? 'Please fill in every parameter.' : fam.check(p))
+      || (!(Math.round(genN.get()) >= 1 && genN.get() <= 10000) ? 'Number of experiments must be between 1 and 10,000.' : null)
+      || (!(Math.round(genSize.get()) >= 1 && genSize.get() <= 10000) ? 'Samples per experiment must be between 1 and 10,000.' : null);
+    if (err) { genMsg.append(errorMessage(err)); return; }
+    const N = Math.round(genN.get()), n = Math.round(genSize.get());
+    const ok = await confirmLargeRun(genMsg, N * n,
+      `${N.toLocaleString('en-US')} experiments × ${n.toLocaleString('en-US')} samples`);
+    if (!ok) return;
+
+    genBtn.disabled = true;
+    genBtn.textContent = 'Running…';
+    setTimeout(() => {
+      try {
+        const draw = fam.sample(p);
+        const columns = Array.from({ length: N }, () => {
+          const col = new Float64Array(n);
+          for (let i = 0; i < n; i++) col[i] = draw();
+          return col;
+        });
+        const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
+        samples = { columns, title: fam.title(p), file: `${key}_samples_${stamp}.csv` };
+        showSamples();
+      } catch (e) {
+        genMsg.append(errorMessage(`Something went wrong: ${e.message}`));
+        console.error(e);
+      } finally {
+        genBtn.disabled = false;
+        genBtn.textContent = 'Run Experiments!';
+      }
+    }, 20);
+  }
+
+  // Continuous draws are rounded to 6 decimal places for readability
+  const cell = (v) => (discrete ? v : +v.toFixed(6));
+
+  function showSamples() {
+    const { columns, title } = samples;
+    const N = columns.length, n = columns[0].length;
+    const nc = Math.min(N, PREVIEW_COLS), nr = Math.min(n, PREVIEW_ROWS);
+    samplesInfo.innerHTML = `${N.toLocaleString('en-US')} experiment${N > 1 ? 's' : ''} × ` +
+      `${n.toLocaleString('en-US')} sample${n > 1 ? 's' : ''} from the ${title}. ` +
+      `Showing the first ${nr} row${nr > 1 ? 's' : ''}` +
+      (N > nc ? ` and ${nc} of ${N.toLocaleString('en-US')} columns` : '') + '; the download has everything.';
+    samplesTable.replaceChildren(el('table', { class: 'lab-table samples-table' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Sample'),
+        ...Array.from({ length: nc }, (_, j) => el('th', {}, `Experiment ${j + 1}`)))),
+      el('tbody', {}, ...Array.from({ length: nr }, (_, i) => el('tr', {}, el('td', {}, i + 1),
+        ...Array.from({ length: nc }, (_, j) => el('td', {}, cell(columns[j][i]))))))));
+    samplesWell.style.display = '';
+    samplesWell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function downloadSamples() {
+    if (!samples) return;
+    const { columns } = samples;
+    const header = columns.map((_, j) => `Experiment_${j + 1}`);
+    const rowsOut = Array.from({ length: columns[0].length }, (_, i) => columns.map((c) => cell(c[i])));
+    downloadCSV(samples.file, [header, ...rowsOut]);
+  }
+
+  // P(X < x): the family's own rule, else F(⌈x⌉ − 1) for integer-valued
+  // distributions, else F(x) for continuous ones
+  function below(fam, p, x) {
+    if (fam.below) return fam.below(p, x);
+    return discrete ? fam.cdf(p, Math.ceil(x) - 1) : fam.cdf(p, x);
+  }
+
   function drawProbabilities(fam, p) {
     const fmt = (v) => (Number.isFinite(v) ? clamp01(v).toFixed(3) : '');
     // Discrete: P(X ≥ v) = 1 − F(⌈v⌉ − 1); P(a ≤ X ≤ b) = F(b) − F(⌈a⌉ − 1)
     // Continuous: P(X ≥ v) = 1 − F(v);    P(a ≤ X ≤ b) = F(b) − F(a)
-    const below = (v) => (discrete ? fam.cdf(p, Math.ceil(v) - 1) : fam.cdf(p, v));
+    const below_ = (v) => below(fam, p, v);
     const a = num(midLo), b = num(midHi);
     out.left.textContent = fmt(fam.cdf(p, num(leftIn)));
-    out.right.textContent = fmt(1 - below(num(rightIn)));
-    out.middle.textContent = !(Number.isFinite(a) && Number.isFinite(b)) ? '' : a > b ? '0.000' : fmt(fam.cdf(p, b) - below(a));
+    out.right.textContent = fmt(1 - below_(num(rightIn)));
+    out.middle.textContent = !(Number.isFinite(a) && Number.isFinite(b)) ? '' : a > b ? '0.000' : fmt(fam.cdf(p, b) - below_(a));
   }
 
   draw();

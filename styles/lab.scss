@@ -102,3 +102,7 @@ h5, .h5 { font-size: 14px; }
 .calc-sliders .form-range::-webkit-slider-runnable-track { background-color: #cfd6dd; }
 .calc-param .form-range::-moz-range-track,
 .calc-sliders .form-range::-moz-range-track { background-color: #cfd6dd; }
+
+// Generated Samples preview
+.samples-table th, .samples-table td { white-space: nowrap; text-align: right; }
+.samples-table th:first-child, .samples-table td:first-child { text-align: left; color: #737373; }

@@ -1,7 +1,8 @@
 // Discrete distribution calculator (port of server_discrete.R / ui_discrete.R).
 
 import { mountCalculator } from '../lib/calculator.js';
-import { dbinom, pbinom, dhyper, phyper, dpois, ppois } from '../vendor/stdlib.js';
+import { dbinom, pbinom, dhyper, phyper, dpois, ppois, rbinom, rhyper, rpois, rdunif } from '../vendor/stdlib.js';
+import { customDiscreteInput } from '../lib/distributions.js';
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const whole = (...v) => v.every(Number.isInteger);
@@ -19,6 +20,7 @@ const FAMILIES = {
     pmf: ({ n, p }, x) => dbinom(x, n, p),
     cdf: ({ n, p }, x) => pbinom(x, n, p),
     moments: ({ n, p }) => ({ mean: n * p, variance: n * p * (1 - p) }),
+    sample: ({ n, p }) => () => rbinom(n, p),
   },
   hypergeometric: {
     label: 'Hypergeometric',
@@ -37,6 +39,7 @@ const FAMILIES = {
       const p = K / N;
       return { mean: n * p, variance: N > 1 ? (n * p * (1 - p) * (N - n)) / (N - 1) : 0 };
     },
+    sample: ({ N, K, n }) => () => rhyper(N, K, n),
   },
   poisson: {
     label: 'Poisson',
@@ -48,6 +51,7 @@ const FAMILIES = {
     pmf: ({ mu }, x) => dpois(x, mu),
     cdf: ({ mu }, x) => ppois(x, mu),
     moments: ({ mu }) => ({ mean: mu, variance: mu }),
+    sample: ({ mu }) => () => rpois(mu),
   },
   uniform: {
     label: 'Uniform (on selected integers)',
@@ -62,8 +66,51 @@ const FAMILIES = {
     pmf: ({ min, max }, x) => (Number.isInteger(x) && x >= min && x <= max ? 1 / (max - min + 1) : 0),
     cdf: ({ min, max }, x) => (x < min ? 0 : x >= max ? 1 : (Math.floor(x) - min + 1) / (max - min + 1)),
     moments: ({ min, max }) => ({ mean: (min + max) / 2, variance: ((max - min + 1) ** 2 - 1) / 12 }),
+    sample: ({ min, max }) => () => rdunif(min, max),
+  },
+  custom: {
+    label: 'Custom',
+    // Values and weights come from a table; weights need not sum to 1
+    customInput: customDiscreteInput,
+    check: ({ values, weights }) => {
+      if (!values.length) return 'Choose at least one value.';
+      if (values.some(Number.isNaN)) return 'every value must be filled in.';
+      if (weights.some(Number.isNaN)) return 'every weight must be filled in.';
+      if (weights.some((w) => w < 0)) return 'weights cannot be negative.';
+      if (!(weights.reduce((a, b) => a + b, 0) > 0)) return 'weights must have a positive sum.';
+      return null;
+    },
+    title: () => 'Custom Distribution',
+    support: (p) => custom(p).xs,
+    pmf: (p, x) => { const c = custom(p); const i = c.xs.indexOf(x); return i < 0 ? 0 : c.probs[i]; },
+    cdf: (p, x) => custom(p).probs.reduce((a, q, i) => a + (custom(p).xs[i] <= x ? q : 0), 0),
+    below: (p, x) => custom(p).probs.reduce((a, q, i) => a + (custom(p).xs[i] < x ? q : 0), 0),
+    moments: (p) => {
+      const { xs, probs } = custom(p);
+      const mean = xs.reduce((a, x, i) => a + x * probs[i], 0);
+      return { mean, variance: xs.reduce((a, x, i) => a + (x - mean) ** 2 * probs[i], 0) };
+    },
+    sample: (p) => {
+      const { xs, probs } = custom(p);
+      const cum = [];
+      probs.reduce((acc, q, i) => (cum[i] = acc + q), 0);
+      return () => {
+        const u = Math.random();
+        const i = cum.findIndex((c) => u < c);
+        return xs[i < 0 ? xs.length - 1 : i];
+      };
+    },
   },
 };
+
+// Custom distribution: merge repeated values, sort, and normalize the weights
+function custom({ values, weights }) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  const merged = new Map();
+  values.forEach((v, i) => merged.set(v, (merged.get(v) || 0) + weights[i] / total));
+  const xs = [...merged.keys()].sort((a, b) => a - b);
+  return { xs, probs: xs.map((x) => merged.get(x)) };
+}
 
 // Formulas for the Distribution Essentials box (LaTeX; $…$ in notes is typeset)
 const ESSENTIALS = {
@@ -94,6 +141,13 @@ const ESSENTIALS = {
     mean: { tex: String.raw`\mu=\frac{a+b}{2}` },
     median: { tex: String.raw`\frac{a+b}{2}`, note: 'When $a+b$ is odd, both middle values are medians; the value shown is the smaller one.' },
     sd: { tex: String.raw`\sigma=\sqrt{\frac{(b-a+1)^2-1}{12}}` },
+  },
+  custom: {
+    density: { tex: String.raw`P(X=x_i)=\frac{w_i}{\sum_j w_j}`, note: 'Each value $x_i$ gets its weight $w_i$ divided by the total weight.' },
+    cdf: { tex: String.raw`P(X\le x)=\sum_{x_i\le x}P(X=x_i)` },
+    mean: { tex: String.raw`\mu=\sum_i x_i\,P(X=x_i)` },
+    median: { tex: String.raw`\min\{x : P(X\le x)\ge \tfrac12\}`, note: 'The smallest value whose cumulative probability reaches one half.' },
+    sd: { tex: String.raw`\sigma=\sqrt{\sum_i (x_i-\mu)^2\,P(X=x_i)}` },
   },
 };
 Object.entries(ESSENTIALS).forEach(([k, e]) => { FAMILIES[k].essentials = e; });

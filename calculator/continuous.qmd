@@ -2,7 +2,7 @@
 title: "Continuous Distributions"
 ---
 
-Densities, cumulative distribution functions and probabilities for the Normal, Beta, Exponential, Gamma, t, Uniform and Triangular distributions. Plots update as you change the parameters.
+Densities, cumulative distribution functions and probabilities for the Normal, Beta, Exponential, Gamma, t, Uniform and Triangular distributions. Plots update as you change the parameters, and Generate Samples draws random data you can download as a CSV file.
 
 <!-- The interactive tool. Its code lives in js/modules/continuous.js and js/lib/calculator.js. -->
 ```{=html}

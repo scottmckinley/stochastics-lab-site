@@ -2,7 +2,7 @@
 title: "Discrete Distributions"
 ---
 
-Probability mass functions, cumulative distribution functions and probabilities for the Binomial, Hypergeometric, Poisson and Discrete Uniform distributions. Plots update as you change the parameters.
+Probability mass functions, cumulative distribution functions and probabilities for the Binomial, Hypergeometric, Poisson and Discrete Uniform distributions, or a Custom distribution of your own. Plots update as you change the parameters, and Generate Samples draws random data you can download as a CSV file.
 
 <!-- The interactive tool. Its code lives in js/modules/discrete.js and js/lib/calculator.js. -->
 ```{=html}

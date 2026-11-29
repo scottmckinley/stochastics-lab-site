@@ -3,7 +3,7 @@
 import { mountCalculator } from '../lib/calculator.js';
 import {
   dnorm, pnorm, qnorm, dbeta, pbeta, qbeta, dexp, pexp, qexp, dgamma, pgamma, qgamma,
-  dt, pt, qt, dunif, punif, qunif,
+  dt, pt, qt, dunif, punif, qunif, rnorm, rbeta, rexp, rgamma, rt, runif,
 } from '../vendor/stdlib.js';
 
 // Triangular distribution on [a, b] with mode c
@@ -35,6 +35,7 @@ const FAMILIES = {
     cdf: ({ mean, sd }, x) => pnorm(x, mean, sd),
     quantile: ({ mean, sd }, q) => qnorm(q, mean, sd),
     moments: ({ mean, sd }) => ({ mean, variance: sd * sd }),
+    sample: ({ mean, sd }) => () => rnorm(mean, sd),
   },
   beta: {
     label: 'Beta',
@@ -49,6 +50,7 @@ const FAMILIES = {
     cdf: ({ a, b }, x) => pbeta(x, a, b),
     quantile: ({ a, b }, q) => qbeta(q, a, b),
     moments: ({ a, b }) => ({ mean: a / (a + b), variance: (a * b) / ((a + b) ** 2 * (a + b + 1)) }),
+    sample: ({ a, b }) => () => rbeta(a, b),
   },
   exponential: {
     label: 'Exponential',
@@ -60,6 +62,7 @@ const FAMILIES = {
     cdf: ({ lambda }, x) => pexp(x, lambda),
     quantile: ({ lambda }, q) => qexp(q, lambda),
     moments: ({ lambda }) => ({ mean: 1 / lambda, variance: 1 / lambda ** 2 }),
+    sample: ({ lambda }) => () => rexp(lambda),
   },
   gamma: {
     label: 'Gamma',
@@ -74,6 +77,7 @@ const FAMILIES = {
     cdf: ({ alpha, lambda }, x) => pgamma(x, alpha, lambda),
     quantile: ({ alpha, lambda }, q) => qgamma(q, alpha, lambda),
     moments: ({ alpha, lambda }) => ({ mean: alpha / lambda, variance: alpha / lambda ** 2 }),
+    sample: ({ alpha, lambda }) => () => rgamma(alpha, lambda),
   },
   t: {
     label: 't-Distribution',
@@ -86,6 +90,7 @@ const FAMILIES = {
     cdf: ({ df }, x) => pt(x, df),
     quantile: ({ df }, q) => qt(q, df),
     moments: ({ df }) => ({ mean: df > 1 ? 0 : NaN, variance: df > 2 ? df / (df - 2) : NaN }),
+    sample: ({ df }) => () => rt(df),
   },
   uniform: {
     label: 'Uniform',
@@ -100,6 +105,7 @@ const FAMILIES = {
     cdf: ({ min, max }, x) => punif(x, min, max),
     quantile: ({ min, max }, q) => qunif(q, min, max),
     moments: ({ min, max }) => ({ mean: (min + max) / 2, variance: (max - min) ** 2 / 12 }),
+    sample: ({ min, max }) => () => runif(min, max),
   },
   triangular: {
     label: 'Triangular',
@@ -116,6 +122,7 @@ const FAMILIES = {
     cdf: ({ min, mode, max }, x) => tri.cdf(min, mode, max, x),
     quantile: ({ min, mode, max }, q) => tri.quantile(min, mode, max, q),
     moments: ({ min: a, mode: c, max: b }) => ({ mean: (a + b + c) / 3, variance: (a * a + b * b + c * c - a * b - a * c - b * c) / 18 }),
+    sample: ({ min, mode, max }) => () => tri.quantile(min, mode, max, Math.random()),
   },
 };
 
