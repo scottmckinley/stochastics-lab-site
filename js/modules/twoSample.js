@@ -189,7 +189,11 @@ export function mountTwoSample(root) {
     const tLabel = `observed t = ${round(t, 3)}${offScale ? (t > 0 ? ' →' : ' ←') : ''}`;
     window.Plotly.react(nullPlot, traces, baseLayout({
       margin: { l: 55, r: 20, t: 30, b: 45 },
-      showlegend: true, legend: { x: 0.01, y: 0.98, xanchor: 'left', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.7)' },
+      // Legend on the side away from the observed t, so the label never covers it
+      showlegend: true,
+      legend: t >= 0
+        ? { x: 0.01, y: 0.98, xanchor: 'left', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.7)' }
+        : { x: 0.99, y: 0.98, xanchor: 'right', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.7)' },
       xaxis: axisStyle({ title: { text: 't' }, range: [-lim, lim], zeroline: false }),
       yaxis: axisStyle({ title: { text: 'Density' }, range: [0, peak * 1.25] }),
       shapes: [{ type: 'line', x0: tShown, x1: tShown, y0: 0, y1: peak * 1.08, line: { color: '#222', width: 2, dash: 'dash' } }],
