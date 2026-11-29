@@ -8,17 +8,13 @@ import { el, well, actionButton, placeholder, numericInput, selectInput, radioBu
 import { dataSource, columnPicker, dataPreview, rowNumbers, groupPicker, splitByGroup, analysisColumns } from '../lib/dataUpload.js';
 import { mean, sd, median, round, ecdfPoints, beeswarmOffsets } from '../lib/stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle, plotConfig, dataBins } from '../lib/plots.js';
-import { pt, dt, qt } from '../vendor/stdlib.js';
+import { qt } from '../vendor/stdlib.js';
+import {
+  ALTERNATIVES, fmtP, pct, tPValue, tInterval, intervalPhrase, verdictPhrase,
+  drawNullDistribution, drawIntervalLine,
+} from '../lib/inference.js';
 
-const ALTERNATIVES = [
-  { value: 'two.sided', label: 'Two-sided (≠)' },
-  { value: 'greater', label: 'One-sided (>)' },
-  { value: 'less', label: 'One-sided (<)' },
-];
 const FILL = [COLORS.steelblue, COLORS.coral];
-const P_RED = '#b2182b'; // p-value shading on the null distribution
-const T_MAX = 12;        // widest t axis drawn; larger statistics are marked at the edge
-const fmtP = (p) => (!Number.isFinite(p) ? 'NA' : p < 0.0001 ? '< 0.0001' : round(p));
 
 // Welch's two-sample t-test of H0: mean1 − mean2 = d0 (as R's t.test)
 export function welch(a, b, d0, alt) {
@@ -26,19 +22,8 @@ export function welch(a, b, d0, alt) {
   const se = Math.sqrt(v1 + v2);
   const t = (mean(a) - mean(b) - d0) / se;
   const df = (v1 + v2) ** 2 / (v1 ** 2 / (a.length - 1) + v2 ** 2 / (b.length - 1));
-  const p = alt === 'two.sided' ? 2 * pt(-Math.abs(t), df) : alt === 'greater' ? 1 - pt(t, df) : pt(t, df);
+  const p = tPValue(t, df, alt);
   return { t, df, p, est: mean(a) - mean(b), se };
-}
-
-// Confidence interval for μ1 − μ2 at level 1 − α that matches the test:
-// two-sided for ≠, a lower bound for >, an upper bound for <
-export function diffInterval({ est, se, df }, alpha, alt) {
-  if (alt === 'two.sided') {
-    const q = qt(1 - alpha / 2, df);
-    return [est - q * se, est + q * se];
-  }
-  const q = qt(1 - alpha, df);
-  return alt === 'greater' ? [est - q * se, Infinity] : [-Infinity, est + q * se];
 }
 
 // Values of a column, plus how many entries are missing. Blank cells after the
@@ -86,7 +71,7 @@ export function mountTwoSample(root) {
     { value: 'histogram', label: 'Two Histograms' },
     { value: 'violin', label: 'Violin Plot' },
     { value: 'boxplot', label: 'Box-and-Whisker' },
-  ], 'histogram');
+  ], 'violin');
   const h0Note = el('p', { class: 'small text-muted', style: 'margin-bottom:0.5rem' }, 'H₀: mean of Column 1 − mean of Column 2 = the difference below.');
   const analyzeBtn = actionButton('Analyze!', () => { analyzed = true; analyze(); });
   const h0 = numericInput('Difference H<sub>0</sub>:', 0, { step: 0.1 });
@@ -143,7 +128,6 @@ export function mountTwoSample(root) {
   let samples = null;
   // Significance level for the intervals (0.05 if the box isn't a valid α)
   const level = () => { const a = alpha.get(); return a > 0 && a < 1 ? a : 0.05; };
-  const pct = (a) => `${+((1 - a) * 100).toFixed(1)}%`;
   const table = (rows) => el('table', { class: 'lab-table', style: 'width:100%' },
     el('thead', {}, el('tr', {}, el('th', {}, 'Statistic'), el('th', {}, 'Value'))),
     el('tbody', {}, ...rows.map(([a, b]) => el('tr', {}, el('td', { html: a }), el('td', {}, b)))));
@@ -169,127 +153,25 @@ export function mountTwoSample(root) {
   }
 
   // Number line centered at the H0 difference: x̄1 − x̄2 with its interval
-  async function drawDiff(w, d0, [n1, n2]) {
-    if (!Number.isFinite(w.est) || !Number.isFinite(w.se) || !Number.isFinite(w.df) || !Number.isFinite(d0)) {
-      window.Plotly?.purge(diffPlot);
-      diffPlot.replaceChildren(placeholder('The interval can’t be computed for these data.'));
-      diffCaption.replaceChildren();
-      return;
-    }
+  function drawDiff(w, d0, [n1, n2]) {
     const a = level(), side = alt.get();
-    const [lo, hi] = diffInterval(w, a, side);
-    const far = Math.max(Math.abs(w.est - d0), ...[lo, hi].filter(Number.isFinite).map((v) => Math.abs(v - d0))) || 4 * w.se || 1;
-    const half = far * 1.2;
-    const L = d0 - half, R = d0 + half;
-    const x0 = Number.isFinite(lo) ? lo : L, x1 = Number.isFinite(hi) ? hi : R;
-    await loadPlotly();
-    if (!diffPlot.classList.contains('js-plotly-plot')) diffPlot.replaceChildren();
-    const ink = '#333';
-    const traces = [
-      { type: 'scatter', mode: 'lines', x: [x0, x1], y: [0, 0], line: { color: ink, width: 4 }, hoverinfo: 'skip', showlegend: false },
-      // Open-ended side of a one-sided bound: an arrowhead at the edge
-      ...[[!Number.isFinite(lo), L, 'triangle-left'], [!Number.isFinite(hi), R, 'triangle-right']]
-        .filter(([open]) => open).map(([, x, symbol]) => ({
-          type: 'scatter', mode: 'markers', x: [x], y: [0], marker: { symbol, size: 14, color: ink }, cliponaxis: false, hoverinfo: 'skip', showlegend: false,
-        })),
-      // End caps on finite ends
-      { type: 'scatter', mode: 'markers', x: [lo, hi].filter(Number.isFinite), y: [lo, hi].filter(Number.isFinite).map(() => 0),
-        marker: { symbol: 'line-ns', size: 16, line: { width: 3, color: ink } }, hovertemplate: 'bound %{x:.4f}<extra></extra>', showlegend: false },
-      { type: 'scatter', mode: 'markers', x: [w.est], y: [0], marker: { size: 11, color: '#111' },
-        hovertemplate: `x̄₁ − x̄₂ = %{x:.4f}<extra></extra>`, showlegend: false },
-    ];
-    window.Plotly.react(diffPlot, traces, baseLayout({
-      margin: { l: 25, r: 25, t: 30, b: 45 },
-      xaxis: axisStyle({ title: { text: `difference of means (${n1} − ${n2})` }, range: [L, R], zeroline: false }),
-      yaxis: { visible: false, range: [-1, 1.3], fixedrange: true },
-      shapes: [{ type: 'line', x0: d0, x1: d0, y0: -0.9, y1: 1.0, line: { color: P_RED, width: 2, dash: 'dash' } }],
-      annotations: [
-        { x: d0, y: 1.0, text: `H₀: ${round(d0)}`, showarrow: false, yanchor: 'bottom', font: { size: 12, color: P_RED } },
-        { x: w.est, y: 0.25, text: `x̄₁ − x̄₂ = ${round(w.est)}`, showarrow: false, yanchor: 'bottom', font: { size: 12 } },
-      ],
-    }), plotConfig);
-
-    const lvl = pct(a);
-    const interval = side === 'two.sided' ? `the ${lvl} confidence interval for μ₁ − μ₂ is (${round(lo)}, ${round(hi)})`
-      : side === 'greater' ? `the ${lvl} one-sided confidence bound is μ₁ − μ₂ > ${round(lo)}`
-        : `the ${lvl} one-sided confidence bound is μ₁ − μ₂ < ${round(hi)}`;
-    const inside = d0 >= lo && d0 <= hi;
+    const ci = Number.isFinite(w.se) && Number.isFinite(w.df) ? tInterval(w.est, w.se, w.df, a, side) : [NaN, NaN];
+    drawIntervalLine(diffPlot, {
+      est: w.est, lo: ci[0], hi: ci[1], h0: d0, se: w.se,
+      axisTitle: `difference of means (${n1} − ${n2})`, estLabel: 'x̄₁ − x̄₂',
+    });
+    if (!Number.isFinite(d0) || Number.isNaN(ci[0])) { diffCaption.replaceChildren(); return; }
     diffCaption.replaceChildren(el('p', {},
       `Here μ₁ is the mean of ${n1} and μ₂ the mean of ${n2}. The dot is the observed difference x̄₁ − x̄₂ = ${round(w.est)}, ` +
-      `and ${interval}, using Welch’s method for unpaired samples. The red dashed line is the H₀ value, ${round(d0)}, which lies ` +
-      `${inside ? 'inside' : 'outside'} the interval: ` +
-      `${inside ? 'a plausible value, so the test does not reject H₀' : 'not a plausible value, so the test rejects H₀'} at α = ${a}.`));
+      `and ${intervalPhrase(a, side, ci, 'μ₁ − μ₂')}, using Welch’s method for unpaired samples. ${verdictPhrase(d0, ci, a)} ` +
+      'The intervals under the dots describe each mean on its own; this interval for the difference is the one that matches the test.'));
   }
 
-  // The t distribution the test statistic follows if H0 is true, with the
-  // observed t marked and the p-value region shaded
-  async function drawNull({ t, df, p, d0, alt: side, names: [n1, n2] }) {
-    if (!Number.isFinite(t) || !Number.isFinite(df)) {
-      window.Plotly?.purge(nullPlot);
-      nullPlot.replaceChildren(placeholder('The test statistic can’t be computed for these data (e.g. both groups have no spread).'));
-      nullCaption.replaceChildren();
-      return;
-    }
-    await loadPlotly();
-    if (!nullPlot.classList.contains('js-plotly-plot')) nullPlot.replaceChildren();
-    const lim = Math.min(T_MAX, Math.max(4, Math.abs(t) + 1));
-    const N = 401;
-    const xs = Array.from({ length: N }, (_, i) => -lim + (2 * lim * i) / (N - 1));
-    const curve = xs.map((x) => dt(x, df));
-    // Tail regions: beyond t on the side(s) named by HA
-    const at = Math.abs(t);
-    const tails = side === 'greater' ? [[t, lim]] : side === 'less' ? [[-lim, t]]
-      : [[-lim, -at], [at, lim]];
-    const shade = tails.filter(([a, b]) => b > a).map(([a, b], k) => {
-      const seg = xs.filter((x) => x > a && x < b);
-      const x = [a, ...seg, b];
-      return {
-        type: 'scatter', mode: 'lines', x, y: x.map((v) => dt(v, df)), fill: 'tozeroy',
-        fillcolor: 'rgba(178,24,43,0.55)', line: { color: P_RED, width: 1 },
-        hoverinfo: 'skip', showlegend: k === 0, name: 'p-value area',
-      };
+  function drawNull({ t, df, p, d0, alt: side, names: [n1, n2] }) {
+    drawNullDistribution(nullPlot, nullCaption, {
+      t, df, p, alt: side, approximate: true,
+      h0Text: `mean of ${n1} − mean of ${n2} = ${Number.isFinite(d0) ? d0 : 0}`,
     });
-    const peak = dt(0, df);
-    const tShown = Math.max(-lim, Math.min(lim, t));
-    const offScale = tShown !== t;
-    const traces = [
-      {
-        type: 'scatter', mode: 'lines', x: xs, y: curve, name: `t distribution, df = ${round(df, 2)}`,
-        line: { color: COLORS.steelblue, width: 2.5 },
-        hovertemplate: 't = %{x:.3f}<br>density %{y:.3f}<extra></extra>',
-      },
-      ...shade,
-    ];
-    const tLabel = `observed t = ${round(t, 3)}${offScale ? (t > 0 ? ' →' : ' ←') : ''}`;
-    window.Plotly.react(nullPlot, traces, baseLayout({
-      margin: { l: 55, r: 20, t: 30, b: 45 },
-      // Legend on the side away from the observed t, so the label never covers it
-      showlegend: true,
-      legend: t >= 0
-        ? { x: 0.01, y: 0.98, xanchor: 'left', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.7)' }
-        : { x: 0.99, y: 0.98, xanchor: 'right', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.7)' },
-      xaxis: axisStyle({ title: { text: 't' }, range: [-lim, lim], zeroline: false }),
-      yaxis: axisStyle({ title: { text: 'Density' }, range: [0, peak * 1.25] }),
-      shapes: [{ type: 'line', x0: tShown, x1: tShown, y0: 0, y1: peak * 1.08, line: { color: '#222', width: 2, dash: 'dash' } }],
-      annotations: [{
-        x: tShown, y: peak * 1.08, text: tLabel, showarrow: false, yanchor: 'bottom',
-        xanchor: tShown > lim * 0.6 ? 'right' : tShown < -lim * 0.6 ? 'left' : 'center', font: { size: 12 },
-      }],
-    }), plotConfig);
-
-    // What the plot shows, in words
-    const diff = Number.isFinite(d0) ? d0 : 0;
-    const dir = side === 'greater' ? `at or above ${round(t, 3)}` : side === 'less' ? `at or below ${round(t, 3)}`
-      : `at least ${round(at, 3)} away from 0 in either direction`;
-    const pText = !Number.isFinite(p) ? 'NA' : p < 0.0001 ? 'less than 0.0001' : `${round(p)}`;
-    const tiny = Number.isFinite(p) && p < 0.001
-      ? ' Here it is too small to see: the observed t is far out in the tail.' : '';
-    nullCaption.replaceChildren(
-      el('p', {}, `If H₀ is true (mean of ${n1} − mean of ${n2} = ${diff}), the test statistic follows ` +
-        `(approximately) a t distribution with ${round(df, 2)} degrees of freedom: the blue curve. ` +
-        `The dashed line marks the observed t = ${round(t, 3)}` +
-        `${offScale ? ', which is off the scale shown' : ''}.`),
-      el('p', {}, `The red area is the p-value, ${pText}: the probability, if H₀ is true, of a t-statistic ${dir}.${tiny}`));
   }
 
   const clear = (msg) => {
@@ -372,7 +254,7 @@ export function mountTwoSample(root) {
         hovertemplate: `${names[k]}<br>mean ${round(m)}<br>${pct(a)} CI (${round(m - h)}, ${round(m + h)})<extra></extra>`,
       });
       ciLabels.push({ x: 1, xref: 'paper', xanchor: 'right', y: ciY[k], yanchor: 'middle', showarrow: false,
-        text: `${samples[k].name}: mean ± ${pct(a)} CI`, font: { size: 11, color: '#555' } });
+        text: `${samples[k].name}: mean ± ${pct(a)} CI (this mean alone)`, font: { size: 11, color: '#555' } });
     });
     P.react(swarmPlot, swarm, baseLayout({
       margin: { l: 20, r: 20, t: 30, b: 45 },

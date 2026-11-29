@@ -10,6 +10,7 @@ import { el, selectInput } from './ui.js';
 // Built-in example datasets offered next to the file chooser. To add one, put
 // the CSV in data/ and list it here. `defaultFor` names the tools that load it
 // when their page opens; `columns` gives each tool's starting column(s).
+// For oneSample: { column, h0 } (h0 = starting null-hypothesis mean).
 // Tools: oneSample, correlation, twoSample. For twoSample, `mode` is 'columns'
 // (compare `one` and `two`) or 'groups' (split `value` by `group`: g1 vs g2).
 export const EXAMPLES = [
@@ -17,19 +18,19 @@ export const EXAMPLES = [
     file: 'd1-volleyball.csv',
     label: 'NCAA D1 volleyball teams (hitting %, serve score, win %)',
     defaultFor: ['oneSample', 'correlation'],
-    columns: { oneSample: 'Win.Pct', correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' } },
+    columns: { oneSample: { column: 'Hitting.Pct.', h0: 0.2 }, correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' } },
   },
   {
     file: 'd2-volleyball.csv',
     label: 'NCAA D2 volleyball teams',
-    columns: { oneSample: 'Win.Pct', correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' } },
+    columns: { oneSample: { column: 'Hitting.Pct.', h0: 0.2 }, correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' } },
   },
   {
     file: 'volleyball-d1-d2.csv',
     label: 'NCAA D1 and D2 volleyball teams (with a Division column)',
     defaultFor: ['twoSample'],
     columns: {
-      oneSample: 'Hitting.Pct.',
+      oneSample: { column: 'Hitting.Pct.', h0: 0.2 },
       correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' },
       twoSample: {
         mode: 'groups', value: 'Hitting.Pct.', group: 'Division', g1: 'D1', g2: 'D2',
@@ -41,7 +42,7 @@ export const EXAMPLES = [
     file: 'mlb-team-batting.csv',
     label: 'MLB team batting (runs, BA, OBP, SLG, …; AL and NL)',
     columns: {
-      oneSample: 'R',
+      oneSample: { column: 'R', h0: 700 },
       correlation: { x: 'OBP', y: 'R' },
       twoSample: { mode: 'groups', value: 'R', group: 'League', g1: 'AL', g2: 'NL', one: 'OBP', two: 'SLG' },
     },

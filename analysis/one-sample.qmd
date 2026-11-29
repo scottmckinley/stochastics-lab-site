@@ -3,8 +3,9 @@ title: "One-sample analysis"
 ---
 
 Upload a CSV file and choose a numeric column to see its data points,
-histogram, empirical CDF and summary statistics. Your file is read in your
-own browser and is never uploaded anywhere.
+histogram, empirical CDF and summary statistics, with a confidence interval
+and a one-sample t-test for the mean. Your file is read in your own browser
+and is never uploaded anywhere.
 
 <!-- The interactive tool. Its code lives in js/modules/oneSample.js. -->
 ```{=html}
@@ -22,6 +23,18 @@ own browser and is never uploaded anywhere.
   Write notes for students here: background, things to try, discussion
   questions. Ordinary Markdown and $math$ work.
 -->
+
+The dots show individual values; the diamond under them is the sample mean
+with its confidence interval. The **Confidence Interval for the Mean** line
+zooms in on that interval, centered at the null-hypothesis value $\mu_0$.
+
+::: {.callout-tip}
+## Try this
+With the volleyball data, the default test is $H_0: \mu = 0.2$ for
+**Hitting.Pct.** Individual teams are spread widely around 0.2, yet the
+confidence interval for the mean is narrow. Why? Try changing $\mu_0$ until the test
+stops rejecting $H_0$. Where is $\mu_0$ then, relative to the interval?
+:::
 
 ::: {.callout-tip}
 ## Try this
