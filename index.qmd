@@ -52,7 +52,7 @@ mean with the [Law of Large Numbers](experiments/lln.qmd), and see the
 [Central Limit Theorem](experiments/clt.qmd) at work. Analyze
 [2x2 contingency tables](experiments/contingency.qmd) with Fisher's exact
 test, and see Bayesian reasoning in action with the
-[Medical Test simulator](experiments/bayes-test.qmd).
+[Diagnostic Test simulator](experiments/bayes-test.qmd).
 :::
 ::: {.g-col-12 .g-col-md-8}
 ![](images/Snapshot_Plinko.png){width="100%"}

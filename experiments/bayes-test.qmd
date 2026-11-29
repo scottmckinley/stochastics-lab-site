@@ -1,5 +1,5 @@
 ---
-title: "Bayes Medical Test"
+title: "Bayes Diagnostic Test"
 ---
 
 How likely is it that someone who tests positive actually has the condition?

@@ -1,4 +1,4 @@
-// Bayes Medical Test (port of server_experiments.R / ui_experiments.R).
+// Bayes Diagnostic Test (port of server_experiments.R / ui_experiments.R).
 //
 // A population of 400 people is shown as a 20 × 20 grid, split into true and
 // false positives and negatives; Bayes' rule gives the probability of the

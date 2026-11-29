@@ -35,7 +35,7 @@ website:
             href: experiments/clt.qmd
           - text: 2x2 Contingency
             href: experiments/contingency.qmd
-          - text: Bayes Medical Test
+          - text: Bayes Diagnostic Test
             href: experiments/bayes-test.qmd
       - text: Analysis
         menu:
