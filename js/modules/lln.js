@@ -34,8 +34,9 @@ export function mountLLN(root) {
       'the proportion of experiments with |x̄ − μ| &gt; ε shrinks toward zero.'),
     help('<b>Strong Law:</b> each individual running-average path converges to μ: eventually it ' +
       'enters the band μ ± ε and stays there.'),
-    help("The horizontal axis stays fixed to the population's range, so try increasing the number " +
-      'of samples per experiment and watch the histogram narrow.'),
+    help("With <b>Fixed Scale</b> the horizontal axis stays fixed to the population's range, so try " +
+      'increasing the number of samples per experiment and watch the histogram narrow. Switch to ' +
+      '<b>Zoom In</b> to see the shape of the distribution of x̄ emerge.'),
     el('br'), downloadBtn);
 
   // ── Main panel ─────────────────────────────────────────────────────────────
@@ -66,14 +67,22 @@ export function mountLLN(root) {
   const showCalcRow = () => Object.entries(rows).forEach(([k, r]) => { r.style.display = k === calcType.get() ? '' : 'none'; });
   showCalcRow();
 
+  // Histogram/ECDF scale: the population's fixed range, or zoomed to the x̄ values
+  const scale = radioButtons(null, [
+    { label: 'Fixed Scale', value: 'fixed' },
+    { label: 'Zoom In', value: 'zoom' },
+  ], 'fixed', { inline: true });
+
   const main = el('div', { class: 'g-col-12 g-col-lg-8' },
     well('Running Averages',
       "Each path shows the running average of one experiment's samples as more samples are drawn. " +
       '<b>Highlighted paths</b> show the first three experiments. The dashed line marks μ and the ' +
       'dotted lines mark μ ± ε.', pathsPlot),
     well('Distribution of Sample Means',
-      'Histogram and empirical CDF of the sample mean x̄ from each experiment:',
-      histPlot, ecdfPlot, el('br'),
+      'Histogram and empirical CDF of the sample mean x̄ from each experiment. ' +
+      '<b>Fixed Scale</b> keeps the population\'s range so you can watch x̄ converge to μ; ' +
+      '<b>Zoom In</b> centres on μ and spans all the sample means, to show the shape of their distribution.',
+      scale.node, histPlot, ecdfPlot, el('br'),
       el('div', { class: 'grid' },
         el('div', { class: 'g-col-12 g-col-md-3' }, el('h5', {}, 'Simulation Results'), simTable),
         el('div', { class: 'g-col-12 g-col-md-3' }, el('h5', {}, 'Theoretical Distribution'), theoTable),
@@ -98,6 +107,7 @@ export function mountLLN(root) {
   };
   eps.input.addEventListener('input', refresh);
   calcType.onChange(refresh);
+  scale.onChange(refresh);
   [leftVal, rightVal, midLo, midHi].forEach((i) => i.addEventListener('input', refresh));
   refresh();
 
@@ -217,14 +227,32 @@ export function mountLLN(root) {
     }), plotConfig);
   }
 
+  // Axis range and histogram breaks for the selected scale
+  function histView(r) {
+    if (scale.get() !== 'zoom') {
+      return { range: r.xRange, breaks: histogramBreaks(r.xbars, r.n, r.mu, r.xRange) };
+    }
+    // Centre on μ (or the median of the x̄ values when μ does not exist) and
+    // extend symmetrically to cover every sample mean; 41 bins, middle one on μ
+    const sorted = Float64Array.from(r.xbars).sort();
+    const center = Number.isFinite(r.mu) ? r.mu : sorted[Math.floor(sorted.length / 2)];
+    let half = Math.max(center - sorted[0], sorted[sorted.length - 1] - center);
+    if (!(half > 0)) half = Number.isFinite(r.sigma) && r.sigma > 0 ? 3 * r.sigma / Math.sqrt(r.n) : 0.5;
+    const nb = 41;
+    const binW = (2 * half) / nb;
+    half += binW; // room so the extreme values sit inside the outer bins
+    const range = [center - half, center + half];
+    return { range, breaks: histogramBreaks(r.xbars, r.n, center, range, nb) };
+  }
+
   function drawHistogram(r) {
-    const breaks = histogramBreaks(r.xbars, r.n, r.mu, r.xRange);
+    const { range: xRange, breaks } = histView(r);
     const nb = breaks.length - 1;
     const counts = new Array(nb).fill(0);
     const lo = breaks[0], hi = breaks[nb];
     let nOut = 0;
     for (const x of r.xbars) {
-      if (x < r.xRange[0] || x > r.xRange[1]) nOut++;
+      if (x < xRange[0] || x > xRange[1]) nOut++;
       if (x < lo || x > hi) continue;
       // Right-closed bins (a, b], first bin closed on the left too (like R's hist)
       const w = breaks[1] - breaks[0];
@@ -250,14 +278,15 @@ export function mountLLN(root) {
       title: nOut ? { text: `${nOut} sample mean${nOut > 1 ? 's fall' : ' falls'} outside the plotted range`, font: { size: 11 } } : undefined,
       margin: { l: 55, r: 20, t: nOut ? 35 : 15, b: 45 },
       hoverlabel: { bgcolor: 'white' },
-      xaxis: axisStyle({ title: { text: 'Sample Mean (x̄)' }, range: r.xRange }),
+      xaxis: axisStyle({ title: { text: 'Sample Mean (x̄)' }, range: xRange }),
       yaxis: axisStyle({ title: { text: 'Count' } }),
       shapes: Number.isFinite(r.mu) ? [vline(r.mu)] : [],
     }), plotConfig);
   }
 
   function drawEcdf(r) {
-    const [xLo, xHi] = r.xRange;
+    const { range: xRange } = histView(r);
+    const [xLo, xHi] = xRange;
     const sorted = Float64Array.from(r.xbars).sort();
     const N = sorted.length;
     const xs = [], F = [];
@@ -290,7 +319,7 @@ export function mountLLN(root) {
     window.Plotly.react(ecdfPlot, traces, baseLayout({
       margin: { l: 55, r: 20, t: 15, b: 45 },
       hoverlabel: { bgcolor: 'white' },
-      xaxis: axisStyle({ title: { text: 'Sample Mean (x̄)' }, range: r.xRange }),
+      xaxis: axisStyle({ title: { text: 'Sample Mean (x̄)' }, range: xRange }),
       yaxis: axisStyle({ title: { text: 'Empirical CDF' }, range: [-0.02, 1.02], tickvals: [0, 0.25, 0.5, 0.75, 1] }),
       shapes,
     }), plotConfig);
