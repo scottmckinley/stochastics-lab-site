@@ -44,7 +44,7 @@ export function mountCorrelation(root) {
   // ── Sidebar ────────────────────────────────────────────────────────────────
   const colX = columnPicker('Select X Variable:');
   const colY = columnPicker('Select Y Variable:');
-  const source = dataSource({ onLoad: (data) => {
+  const source = dataSource({ tool: 'correlation', onLoad: (data) => {
     const numeric = data ? data.columns.filter((c) => c.numeric).map((c) => c.name) : [];
     const d = data?.defaults.correlation || {};
     colX.update(data, d.x ?? numeric[0]);

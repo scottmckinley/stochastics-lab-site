@@ -52,3 +52,16 @@ export function binsFor(values, [lo, hi], nbins) {
   const size = (hi - lo) / nbins || 1;
   return { start: lo, end: hi + size * 1e-9, size };
 }
+
+// Histogram bins for data analysis (One-sample, Two-sample): one bin per value
+// for whole numbers over a narrow range; otherwise 10–30 equal bins (edges
+// between whole numbers for integer data). Returns Plotly xbins.
+export function dataBins(values) {
+  let lo = Infinity, hi = -Infinity;
+  for (const x of values) { if (x < lo) lo = x; if (x > hi) hi = x; }
+  const isInt = values.every((x) => x === Math.floor(x));
+  const nb = Math.min(30, Math.max(10, values.length / 10));
+  return isInt && hi - lo <= 50 ? { start: lo - 0.5, end: hi + 0.5, size: 1 }
+    : isInt ? { start: lo - 0.5, end: hi + 0.5, size: Math.ceil((hi - lo + 1) / nb) }
+    : { start: lo, end: hi + (hi - lo) * 1e-9, size: (hi - lo) / nb || 1 };
+}

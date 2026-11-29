@@ -2,11 +2,40 @@
 title: "Two-sample analysis"
 ---
 
-Compare two groups with t-tests and visual overlays.
+Upload a CSV file and compare two groups of numbers: data points, histograms,
+violin or box plots, empirical CDFs, summary statistics and a two-sample
+t-test. The groups can be **two columns** (of any lengths), or **one column
+split by a group column**, such as a Division column that says D1 or D2 for
+each row. Your file is read in your own browser and is never uploaded
+anywhere.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/twoSample.js. -->
+```{=html}
+<div id="two-sample-app"></div>
+<script type="module">
+  import { mountTwoSample } from "../js/modules/twoSample.js";
+  mountTwoSample(document.getElementById("two-sample-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+The test is Welch's two-sample $t$-test, which does not assume the two groups
+have the same standard deviation. The null hypothesis is
+$H_0: \mu_1 - \mu_2 = d_0$, where $d_0$ is the **Difference H~0~** in the
+sidebar.
+
+::: {.callout-tip}
+## Try this
+The example data has NCAA Division 1 and Division 2 volleyball teams, with a
+**Division** column. Compare **Hitting.Pct.** for D1 and D2, then compare
+**Win.Pct**. Why is the difference in win percentage so small, even though
+Division 1 teams hit much better?
+:::
 :::

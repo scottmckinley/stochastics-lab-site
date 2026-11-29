@@ -3,12 +3,12 @@
 import { el, well, actionButton, placeholder } from '../lib/ui.js';
 import { dataSource, columnPicker, dataPreview } from '../lib/dataUpload.js';
 import { mean, sd, median, extent, round, ecdfPoints, beeswarmOffsets } from '../lib/stats.js';
-import { loadPlotly, COLORS, baseLayout, axisStyle, plotConfig } from '../lib/plots.js';
+import { loadPlotly, COLORS, baseLayout, axisStyle, plotConfig, dataBins } from '../lib/plots.js';
 
 export function mountOneSample(root) {
   // ── Sidebar ────────────────────────────────────────────────────────────────
   const column = columnPicker('Select Column to Analyze:');
-  const source = dataSource({ onLoad: (data) => {
+  const source = dataSource({ tool: 'oneSample', onLoad: (data) => {
     column.update(data, data?.defaults.oneSample);
     preview.replaceChildren(data ? dataPreview(data) : placeholder('Choose a CSV file to see its first rows.'));
     if (analyzed) analyze();
@@ -63,13 +63,7 @@ export function mountOneSample(root) {
       yaxis: { visible: false, range: [-ymax, ymax], fixedrange: true },
     }), plotConfig);
 
-    // Histogram: one bin per value for whole numbers over a narrow range;
-    // otherwise 10–30 equal bins (edges between whole numbers for integer data)
-    const isInt = v.every((x) => x === Math.floor(x));
-    const nb = Math.min(30, Math.max(10, v.length / 10));
-    const xbins = isInt && hi - lo <= 50 ? { start: lo - 0.5, end: hi + 0.5, size: 1 }
-      : isInt ? { start: lo - 0.5, end: hi + 0.5, size: Math.ceil((hi - lo + 1) / nb) }
-      : { start: lo, end: hi + (hi - lo) * 1e-9, size: (hi - lo) / nb || 1 };
+    const xbins = dataBins(v);
     window.Plotly.react(histPlot, [{
       type: 'histogram', x: v, xbins,
       marker: { color: COLORS.steelblue, opacity: 0.7, line: { color: 'white', width: 1 } },

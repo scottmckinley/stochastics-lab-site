@@ -62,7 +62,7 @@ export function selectInput(label, choices, selected) {
   return { node, input: select, get: () => select.value, set: (v) => { select.value = v; } };
 }
 
-// Radio buttons. Returns { node, get(), onChange(fn) }.
+// Radio buttons. Returns { node, get(), set(v), onChange(fn) }. set() doesn't fire onChange.
 export function radioButtons(label, choices, selected, { inline = false } = {}) {
   const name = nextId('radio');
   const inputs = [];
@@ -77,6 +77,7 @@ export function radioButtons(label, choices, selected, { inline = false } = {}) 
     node,
     get: () => (inputs.find((i) => i.checked) || {}).value,
     onChange: (fn) => inputs.forEach((i) => i.addEventListener('change', fn)),
+    set: (v) => inputs.forEach((i) => { i.checked = i.value === v; }),
   };
 }
 

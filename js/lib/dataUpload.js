@@ -8,14 +8,34 @@
 import { el, selectInput } from './ui.js';
 
 // Built-in example datasets offered next to the file chooser. To add one, put
-// the CSV in data/ and list it here. `default: true` loads it when an Analysis
-// page opens; `columns` gives each tool's starting column(s).
+// the CSV in data/ and list it here. `defaultFor` names the tools that load it
+// when their page opens; `columns` gives each tool's starting column(s).
+// Tools: oneSample, correlation, twoSample. For twoSample, `mode` is 'columns'
+// (compare `one` and `two`) or 'groups' (split `value` by `group`: g1 vs g2).
 export const EXAMPLES = [
   {
     file: 'd1-volleyball.csv',
     label: 'NCAA D1 volleyball teams (hitting %, serve score, win %)',
-    default: true,
+    defaultFor: ['oneSample', 'correlation'],
     columns: { oneSample: 'Win.Pct', correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' } },
+  },
+  {
+    file: 'd2-volleyball.csv',
+    label: 'NCAA D2 volleyball teams',
+    columns: { oneSample: 'Win.Pct', correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' } },
+  },
+  {
+    file: 'volleyball-d1-d2.csv',
+    label: 'NCAA D1 and D2 volleyball teams (with a Division column)',
+    defaultFor: ['twoSample'],
+    columns: {
+      oneSample: 'Hitting.Pct.',
+      correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' },
+      twoSample: {
+        mode: 'groups', value: 'Hitting.Pct.', group: 'Division', g1: 'D1', g2: 'D2',
+        one: 'KP', two: 'EP',
+      },
+    },
   },
   {
     file: 'mlb-team-batting.csv',
@@ -102,7 +122,7 @@ export const rowNumbers = (col) =>
 // ── UI pieces ────────────────────────────────────────────────────────────────
 
 // File chooser (+ example menu). Calls onLoad(data) whenever new data arrives.
-export function dataSource({ onLoad }) {
+export function dataSource({ onLoad, tool }) {
   const id = `file-${Math.random().toString(36).slice(2)}`;
   const file = el('input', { type: 'file', id, class: 'form-control', accept: '.csv,.CSV,.txt,.tsv' });
   const status = el('div', { class: 'data-status' });
@@ -143,7 +163,7 @@ export function dataSource({ onLoad }) {
 
   const parts = [el('div', { class: 'lab-input' }, el('label', { for: id }, 'Choose CSV File:'), file)];
   if (EXAMPLES.length) {
-    const start = EXAMPLES.find((e) => e.default);
+    const start = EXAMPLES.find((e) => e.defaultFor?.includes(tool));
     const ex = selectInput('Or use an example dataset:',
       [{ value: '', label: '—' }, ...EXAMPLES.map((e) => ({ value: e.file, label: e.label }))], start ? start.file : '');
     ex.input.addEventListener('change', () => {
@@ -178,4 +198,105 @@ export function dataPreview(data, n = 10) {
   return el('table', { class: 'lab-table preview-table' },
     el('thead', {}, el('tr', {}, ...data.columns.map((c) => el('th', {}, c.name)))),
     el('tbody', {}, ...data.rows.slice(0, n).map((r) => el('tr', {}, ...r.map((v) => el('td', {}, v === '' ? 'NA' : v))))));
+}
+
+// ── Groups (one column split by a column of categories) ─────────────────────
+
+const MAX_TEXT_LEVELS = 20;   // a text column with more distinct values is not a grouping
+const MAX_NUMERIC_LEVELS = 6; // numeric codes such as 0/1 or 1/2/3
+
+// Columns that can split the data into groups, each with its levels in order
+// of first appearance and their counts: [{ name, levels: [{ value, count }] }].
+// A column qualifies when it has 2 to 20 distinct values (2 to 6 for numbers)
+// and at least one value repeats.
+export function groupColumns(data) {
+  if (!data) return [];
+  const out = [];
+  for (const c of data.columns) {
+    const counts = new Map();
+    let present = 0;
+    for (const v of c.raw) {
+      if (MISSING.has(v.toLowerCase())) continue;
+      present++;
+      counts.set(v, (counts.get(v) || 0) + 1);
+    }
+    const max = c.numeric ? MAX_NUMERIC_LEVELS : MAX_TEXT_LEVELS;
+    if (counts.size >= 2 && counts.size <= max && counts.size < present) {
+      out.push({ name: c.name, numeric: c.numeric, levels: [...counts].map(([value, count]) => ({ value, count })) });
+    }
+  }
+  // Text groupings first: they are the usual case
+  return out.sort((a, b) => a.numeric - b.numeric);
+}
+
+// A column that just numbers the rows (1, 2, 3, … or 0, 1, 2, …)
+export function isRowIndex(col) {
+  if (!col.numeric || col.values.length !== col.raw.length || col.values.length < 2) return false;
+  const start = col.values[0];
+  return (start === 0 || start === 1) && col.values.every((v, i) => v === start + i);
+}
+
+// Numeric columns worth analyzing by default: not row numbers, not `exclude`
+export const analysisColumns = (data, exclude = []) => (data ? data.columns : [])
+  .filter((c) => c.numeric && !isRowIndex(c) && !exclude.includes(c.name)).map((c) => c.name);
+
+// Values of `valueName` in the rows where `groupName` equals `level`, and how
+// many of those rows have no value.
+export function splitByGroup(data, valueName, groupName, level) {
+  const vc = data.columns.find((c) => c.name === valueName);
+  const gc = data.columns.find((c) => c.name === groupName);
+  if (!vc || !gc) return { values: [], missing: 0 };
+  const nums = rowNumbers(vc);
+  const values = [];
+  let missing = 0;
+  gc.raw.forEach((g, i) => {
+    if (g !== level) return;
+    if (Number.isFinite(nums[i])) values.push(nums[i]); else missing++;
+  });
+  return { values, missing };
+}
+
+// Value column + group column + the two groups to compare. Used by Two-sample
+// analysis (and Random Relabeling). update(data, prefs) refills the menus;
+// prefs = { value, group, g1, g2 } picks starting choices when they exist.
+export function groupPicker({ onChange = () => {} } = {}) {
+  const value = columnPicker('Value Column:');
+  const group = selectInput('Group Column:', [{ value: '', label: '(load a file first)' }], '');
+  const g1 = selectInput('Group 1:', [], '');
+  const g2 = selectInput('Group 2:', [], '');
+  let cols = [];
+
+  const fillLevels = (prefs = {}) => {
+    const col = cols.find((c) => c.name === group.get());
+    const levels = col ? col.levels : [];
+    for (const s of [g1, g2]) {
+      s.input.replaceChildren(...(levels.length
+        ? levels.map((l) => el('option', { value: l.value }, `${l.value} (${l.count})`))
+        : [el('option', { value: '' }, '—')]));
+    }
+    const has = (v) => levels.some((l) => l.value === v);
+    g1.set(has(prefs.g1) ? prefs.g1 : levels[0]?.value ?? '');
+    g2.set(has(prefs.g2) ? prefs.g2 : levels.find((l) => l.value !== g1.get())?.value ?? '');
+  };
+
+  const update = (data, prefs = {}) => {
+    cols = groupColumns(data);
+    const groupName = cols.some((c) => c.name === prefs.group) ? prefs.group : cols[0]?.name ?? '';
+    value.update(data, prefs.value ?? analysisColumns(data, cols.map((c) => c.name))[0]);
+    group.input.replaceChildren(...(cols.length
+      ? cols.map((c) => el('option', { value: c.name }, c.name))
+      : [el('option', { value: '' }, data ? 'No column with a few categories found' : '(load a file first)')]));
+    group.set(groupName);
+    fillLevels(prefs);
+  };
+
+  group.input.addEventListener('change', () => { fillLevels(); onChange(); });
+  [value.input, g1.input, g2.input].forEach((i) => i.addEventListener('change', onChange));
+
+  return {
+    node: el('div', {}, value.node, group.node, g1.node, g2.node),
+    update,
+    hasGroups: () => cols.length > 0,
+    get: () => ({ value: value.get(), group: group.get(), g1: g1.get(), g2: g2.get() }),
+  };
 }
