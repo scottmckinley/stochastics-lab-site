@@ -28,6 +28,10 @@ With a $\text{Beta}(a, b)$ prior and $k$ positives out of $n$ outcomes, the
 posterior is $\text{Beta}(a + k,\ b + n - k)$, with mean
 $\dfrac{a + k}{a + b + n}$. The prior acts like $a$ earlier positives and
 $b$ earlier negatives.
+With $a = b = 0$ (the non-informative prior) the posterior mean is exactly
+the observed proportion $k/n$. That prior is improper, so the posterior is a
+proper distribution only once there is at least one positive and one
+negative outcome.
 
 ::: {.callout-tip}
 ## Try this
@@ -36,5 +40,13 @@ a strong prior that disagrees with the data, such as a = 40, b = 10. How far
 does the posterior move toward the observed proportion? Now multiply both
 counts by 10 (100 positives, 400 negatives). What happens to the prior's
 influence?
+:::
+
+::: {.callout-tip}
+## Try this
+Set a = b = 0, the non-informative prior, and compare the posterior mean with
+the observed proportion. Then set a = b = 1. Which way does the uniform prior
+pull the estimate, and by how much? What happens to that pull as the counts
+grow?
 :::
 :::

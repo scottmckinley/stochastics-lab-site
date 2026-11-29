@@ -17,8 +17,12 @@ const pc = (x) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : 'NA');
 export function betaSummary(a, b, level) {
   const mean = a / (a + b);
   const variance = (a * b) / ((a + b) ** 2 * (a + b + 1));
+  // Mode: interior peak when a, b > 1; otherwise the density is highest at an
+  // end (0 or 1), except the uniform (a = b = 1) and U-shaped (a, b < 1) cases
   const mode = a > 1 && b > 1 ? (a - 1) / (a + b - 2)
-    : a <= 1 && b > 1 ? 0 : a > 1 && b <= 1 ? 1 : NaN; // both ≤ 1: no single peak
+    : a === 1 && b === 1 ? NaN
+      : a <= 1 && b >= 1 ? 0
+        : a >= 1 && b <= 1 ? 1 : NaN;
   const tail = (1 - level) / 2;
   return { mean, variance, sd: Math.sqrt(variance), mode, lo: qbeta(tail, a, b), hi: qbeta(1 - tail, a, b) };
 }
@@ -26,11 +30,11 @@ export function betaSummary(a, b, level) {
 export function mountBayesPrevalence(root) {
   // ── Sidebar ────────────────────────────────────────────────────────────────
   const onChange = () => update();
-  const a = linkedInput({ label: 'Prior <i>a</i>:', value: 1, step: 0.1, min: 0.1, onChange });
-  const b = linkedInput({ label: 'Prior <i>b</i>:', value: 1, step: 0.1, min: 0.1, onChange });
+  const a = linkedInput({ label: 'Prior <i>a</i>:', value: 1, step: 0.1, min: 0, onChange });
+  const b = linkedInput({ label: 'Prior <i>b</i>:', value: 1, step: 0.1, min: 0, onChange });
   const pos = linkedInput({ label: 'Number of Positive Outcomes:', value: 10, step: 1, min: 0, onChange });
   const neg = linkedInput({ label: 'Number of Negative Outcomes:', value: 40, step: 1, min: 0, onChange });
-  a.setBase(0.1, 20); b.setBase(0.1, 20);
+  a.setBase(0, 20); b.setBase(0, 20);
   pos.setBase(0, 100); neg.setBase(0, 100);
   const obsLine = el('p', { class: 'small', style: 'margin-top:0.5rem' });
   const inputError = el('div');
@@ -39,7 +43,10 @@ export function mountBayesPrevalence(root) {
     el('h5', {}, 'Prior Distribution: Beta(a, b)'),
     el('p', { class: 'small text-muted' }, 'Express your belief about θ before seeing the data.'),
     a.node, b.node,
-    el('p', { class: 'small text-muted' }, 'a = b = 1 gives a uniform (non-informative) prior. Larger values express stronger prior beliefs; the prior mean is a / (a + b).'),
+    el('p', { class: 'small text-muted' }, 'The prior acts like a earlier positives and b earlier negatives, so larger values express stronger prior beliefs; ' +
+      'the prior mean is a / (a + b). a = b = 1 gives a uniform prior (every value of θ equally likely). ' +
+      'a = b = 0 is the non-informative prior: it adds no earlier outcomes, so the posterior mean equals the observed proportion. ' +
+      'It is improper (not a probability distribution), so it has no curve to draw.'),
     el('h5', { style: 'margin-top:1rem' }, 'Observed Data'),
     pos.node, neg.node, obsLine, inputError);
 
@@ -72,7 +79,7 @@ export function mountBayesPrevalence(root) {
   async function update() {
     const [pa, pb, k, m, lv] = [a.get(), b.get(), pos.get(), neg.get(), level.get()];
     const problems = [];
-    if (!(pa > 0) || !(pb > 0)) problems.push('Prior a and b must be greater than 0.');
+    if (!(pa >= 0) || !(pb >= 0)) problems.push('Prior a and b must be 0 or more.');
     if (!(k >= 0) || !(m >= 0) || !Number.isInteger(k) || !Number.isInteger(m)) problems.push('The numbers of outcomes must be whole numbers, 0 or more.');
     if (!(lv > 0 && lv < 1)) problems.push('The credibility level must be between 0 and 1.');
     inputError.replaceChildren(...problems.map((t) => errorMessage(t)));
@@ -82,8 +89,25 @@ export function mountBayesPrevalence(root) {
     if (problems.length) return;
 
     const A = pa + k, B = pb + m;
-    const prior = betaSummary(pa, pb, lv), post = betaSummary(A, B, lv);
     const lvlText = `${+(lv * 100).toFixed(1)}%`;
+    // a = 0 or b = 0 is an improper prior: no density, mean or interval. The
+    // posterior is proper once a + k > 0 and b + m > 0.
+    const improperPrior = pa === 0 || pb === 0;
+    const priorText = `Beta(${round(pa)}, ${round(pb)})`;
+    const improperNote = `${priorText}<br/>Improper prior: not a probability distribution, so it has no mean, ` +
+      `credible interval or curve.${pa === 0 && pb === 0 ? '<br/>It adds no earlier outcomes: the posterior mean equals the observed proportion.' : ''}`;
+    if (A === 0 || B === 0) {
+      const need = A === 0 && B === 0 ? 'at least one positive and one negative outcome'
+        : A === 0 ? 'at least one positive outcome (or a > 0)' : 'at least one negative outcome (or b > 0)';
+      inputError.replaceChildren(errorMessage(`With this prior the posterior is improper too. It needs ${need}.`));
+      priorBox.replaceChildren(el('h6', {}, 'Your Prior Belief'), el('div', { class: 'belief-body', html: improperPrior ? improperNote : priorText }));
+      postBox.replaceChildren(el('h6', {}, 'Your Posterior Belief'), el('div', { class: 'belief-body' }, 'Improper: no posterior distribution yet.'));
+      [ciText, statsTable].forEach((x) => x.replaceChildren());
+      window.Plotly?.purge(plot);
+      plot.replaceChildren(placeholder(`The posterior is improper: it needs ${need}.`));
+      return;
+    }
+    const prior = improperPrior ? null : betaSummary(pa, pb, lv), post = betaSummary(A, B, lv);
 
     // Belief boxes
     const belief = (title, s, params) => [
@@ -92,7 +116,9 @@ export function mountBayesPrevalence(root) {
         `${params}<br/>Mean: ${f3(s.mean)} (${pc(s.mean)})<br/>— ${lvlText} credible interval —<br/>` +
         `Lower: ${f3(s.lo)} (${pc(s.lo)})<br/>Upper: ${f3(s.hi)} (${pc(s.hi)})` }),
     ];
-    priorBox.replaceChildren(...belief('Your Prior Belief', prior, `Beta(${round(pa)}, ${round(pb)})`));
+    priorBox.replaceChildren(...(improperPrior
+      ? [el('h6', {}, 'Your Prior Belief'), el('div', { class: 'belief-body', html: improperNote })]
+      : belief('Your Prior Belief', prior, priorText)));
     postBox.replaceChildren(...belief('Your Posterior Belief', post, `Beta(${round(A)}, ${round(B)})`));
 
     ciText.replaceChildren(
@@ -104,7 +130,7 @@ export function mountBayesPrevalence(root) {
     statsTable.replaceChildren(el('table', { class: 'lab-table', style: 'width:100%' },
       el('thead', {}, el('tr', {}, el('th', {}, 'Parameter'), el('th', {}, 'Value'))),
       el('tbody', {}, ...[
-        ['Prior Mean', round(prior.mean)],
+        ['Prior Mean', improperPrior ? 'none (improper prior)' : round(prior.mean)],
         ['Posterior Mean', round(post.mean)],
         ['Posterior Mode', modeText],
         ['Posterior SD', round(post.sd)],
@@ -117,7 +143,7 @@ export function mountBayesPrevalence(root) {
     if (!plot.classList.contains('js-plotly-plot')) plot.replaceChildren();
     const N = 801;
     const xs = Array.from({ length: N }, (_, i) => 0.0005 + (0.999 * i) / (N - 1));
-    const yPrior = xs.map((x) => dbeta(x, pa, pb));
+    const yPrior = improperPrior ? [] : xs.map((x) => dbeta(x, pa, pb));
     const yPost = xs.map((x) => dbeta(x, A, B));
     const inside = xs.filter((x) => x >= post.lo && x <= post.hi);
     const band = [post.lo, ...inside, post.hi];
@@ -126,13 +152,17 @@ export function mountBayesPrevalence(root) {
     const peak = (ys, p, q) => Math.max(...ys.filter((y, i) => Number.isFinite(y)
       && !(p < 1 && xs[i] < 0.02) && !(q < 1 && xs[i] > 0.98)));
     const postMax = peak(yPost, A, B);
-    const priorMax = peak(yPrior, pa, pb);
+    const priorMax = improperPrior ? 0 : peak(yPrior, pa, pb);
     const yMax = 1.08 * Math.max(postMax, Math.min(priorMax, 1.6 * postMax));
     const traces = [
       { type: 'scatter', mode: 'lines', x: band, y: band.map((x) => dbeta(x, A, B)), fill: 'tozeroy',
         fillcolor: 'rgba(231,76,60,0.18)', line: { width: 0 }, hoverinfo: 'skip', name: `${lvlText} credible interval` },
-      { type: 'scatter', mode: 'lines', x: xs, y: yPrior, name: `Prior: Beta(${round(pa)}, ${round(pb)})`,
-        line: { color: PRIOR, width: 2.5 }, hovertemplate: 'θ = %{x:.3f}<br>prior density %{y:.3f}<extra></extra>' },
+      improperPrior
+        // Improper prior: nothing to draw, but keep it in the legend
+        ? { type: 'scatter', mode: 'lines', x: [null], y: [null], name: `Prior: ${priorText}, improper (no curve)`,
+          line: { color: PRIOR, width: 2.5, dash: 'dot' }, hoverinfo: 'skip' }
+        : { type: 'scatter', mode: 'lines', x: xs, y: yPrior, name: `Prior: ${priorText}`,
+          line: { color: PRIOR, width: 2.5 }, hovertemplate: 'θ = %{x:.3f}<br>prior density %{y:.3f}<extra></extra>' },
       { type: 'scatter', mode: 'lines', x: xs, y: yPost, name: `Posterior: Beta(${round(A)}, ${round(B)})`,
         line: { color: POST, width: 2.5 }, hovertemplate: 'θ = %{x:.3f}<br>posterior density %{y:.3f}<extra></extra>' },
     ];
