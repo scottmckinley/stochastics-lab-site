@@ -13,8 +13,8 @@ export const CATALOG = {
   // ── Discrete ──
   bernoulli: {
     label: 'Bernoulli', discrete: true,
-    params: [{ key: 'p', label: 'Probability of success (p):', value: 0.5, min: 0, max: 1, step: 0.01 }],
-    check: ({ p }) => (p < 0 || p > 1 ? 'p must be between 0 and 1.' : null),
+    params: [{ key: 'p', label: 'Probability of success (θ):', value: 0.5, min: 0, max: 1, step: 0.01 }],
+    check: ({ p }) => (p < 0 || p > 1 ? 'θ must be between 0 and 1.' : null),
     sample: ({ p }) => () => (Math.random() < p ? 1 : 0),
     moments: ({ p }) => ({ mu: p, sigma: Math.sqrt(p * (1 - p)) }),
   },
@@ -22,10 +22,10 @@ export const CATALOG = {
     label: 'Binomial', discrete: true,
     params: [
       { key: 'n', label: 'Number of trials (n):', value: 100, min: 1, step: 1 },
-      { key: 'p', label: 'Probability of success (p):', value: 0.5, min: 0, max: 1, step: 0.01 },
+      { key: 'p', label: 'Probability of success (θ):', value: 0.5, min: 0, max: 1, step: 0.01 },
     ],
     check: ({ n, p }) => (!Number.isInteger(n) || n < 1 ? 'n must be a positive integer.'
-      : p < 0 || p > 1 ? 'p must be between 0 and 1.' : null),
+      : p < 0 || p > 1 ? 'θ must be between 0 and 1.' : null),
     sample: ({ n, p }) => () => rbinom(n, p),
     moments: ({ n, p }) => ({ mu: n * p, sigma: Math.sqrt(n * p * (1 - p)) }),
   },

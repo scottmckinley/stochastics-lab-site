@@ -12,10 +12,10 @@ const FAMILIES = {
     label: 'Binomial',
     params: [
       { key: 'n', label: 'Number of trials (n):', value: 10, min: 1, step: 1, slider: [1, 100] },
-      { key: 'p', label: 'Probability of success (p):', value: 0.25, min: 0, max: 1, step: 0.01, slider: [0, 1] },
+      { key: 'p', label: 'Probability of success (θ):', value: 0.25, min: 0, max: 1, step: 0.01, slider: [0, 1] },
     ],
-    check: ({ n, p }) => (!whole(n) || n < 1 ? 'n must be a positive whole number.' : p < 0 || p > 1 ? 'p must be between 0 and 1.' : null),
-    title: ({ n, p }) => `Binomial Distribution (n = ${n}, p = ${p})`,
+    check: ({ n, p }) => (!whole(n) || n < 1 ? 'n must be a positive whole number.' : p < 0 || p > 1 ? 'θ must be between 0 and 1.' : null),
+    title: ({ n, p }) => `Binomial Distribution (n = ${n}, θ = ${p})`,
     support: ({ n }) => range(0, n),
     pmf: ({ n, p }, x) => dbinom(x, n, p),
     cdf: ({ n, p }, x) => pbinom(x, n, p),
@@ -115,11 +115,11 @@ function custom({ values, weights }) {
 // Formulas for the Distribution Essentials box (LaTeX; $…$ in notes is typeset)
 const ESSENTIALS = {
   binomial: {
-    density: { tex: String.raw`P(X=k)=\binom{n}{k}p^{k}(1-p)^{n-k},\quad k=0,1,\dots,n` },
-    cdf: { tex: String.raw`P(X\le k)=\sum_{j=0}^{k}\binom{n}{j}p^{j}(1-p)^{n-j}`, note: 'No simpler closed form: add up the PMF.' },
-    mean: { tex: String.raw`\mu=np` },
-    median: { tex: String.raw`\lfloor np\rfloor\ \text{or}\ \lceil np\rceil`, note: 'The median is always one of these two whole numbers.' },
-    sd: { tex: String.raw`\sigma=\sqrt{np(1-p)}` },
+    density: { tex: String.raw`P(X=k)=\binom{n}{k}\theta^{k}(1-\theta)^{n-k},\quad k=0,1,\dots,n` },
+    cdf: { tex: String.raw`P(X\le k)=\sum_{j=0}^{k}\binom{n}{j}\theta^{j}(1-\theta)^{n-j}`, note: 'No simpler closed form: add up the PMF.' },
+    mean: { tex: String.raw`\mu=n\theta` },
+    median: { tex: String.raw`\lfloor n\theta\rfloor\ \text{or}\ \lceil n\theta\rceil`, note: 'The median is always one of these two whole numbers.' },
+    sd: { tex: String.raw`\sigma=\sqrt{n\theta(1-\theta)}` },
   },
   hypergeometric: {
     density: { tex: String.raw`P(X=k)=\dfrac{\binom{K}{k}\binom{N-K}{n-k}}{\binom{N}{n}}` },

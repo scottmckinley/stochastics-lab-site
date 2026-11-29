@@ -23,7 +23,7 @@ Probability mass functions, cumulative distribution functions and probabilities 
 
 ::: {.callout-tip}
 ## Try this
-For a Binomial with $n = 10$ and $p = 0.25$, find $P(X \ge 5)$ with the
+For a Binomial with $n = 10$ and $\theta = 0.25$, find $P(X \ge 5)$ with the
 Right Tail option. Then use Middle Interval to check that
 $P(X \le 4) + P(X \ge 5) = 1$.
 :::
