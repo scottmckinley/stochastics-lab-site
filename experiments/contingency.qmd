@@ -2,11 +2,37 @@
 title: "2x2 Contingency"
 ---
 
-Analyze 2x2 contingency tables with Fisher's exact test.
+Enter the outcomes of a two-group experiment. If Outcome YES is equally likely
+in both groups, the number of YES outcomes in the Treatment group follows a
+Hypergeometric distribution, and Fisher's exact test compares the observed
+count against it.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/contingency.js. -->
+```{=html}
+<div id="contingency-app"></div>
+<script type="module">
+  import { mountContingency } from "../js/modules/contingency.js";
+  mountContingency(document.getElementById("contingency-app"));
+</script>
+```
+
+## Further information
+
+- **Scale and Uncertainty Text:** [2x2 Contingencies](https://stochastics-lab.notion.site/scale-uncertainty)
+- **Wikipedia:** [Contingency Table](https://en.wikipedia.org/wiki/Contingency_table)
+- **Wikipedia:** [Fisher's Exact Test](https://en.wikipedia.org/wiki/Fisher%27s_exact_test)
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+::: {.callout-tip}
+## Try this
+Keep the table proportions the same but double every count. What happens to
+the p-value? Why does the same pattern become more convincing with more data?
+:::
 :::

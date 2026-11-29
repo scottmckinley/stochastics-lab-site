@@ -110,3 +110,25 @@ h5, .h5 { font-size: 14px; }
 // Calculator radio-button parameters (e.g. Geometric minimum value)
 .calc-choice > label:first-child { font-weight: 700; }
 .dist-choice > label:first-child { font-weight: 700; }
+
+// 2x2 Contingency
+.contingency-grid .lab-input > label { font-size: 13px; }
+.input-warning { background: #f8d7da; color: #721c24; padding: 8px; border-radius: 4px; margin: 0 0 12px;
+  border: 1px solid #f5c6cb; font-size: 12px; }
+.contingency-params { font-size: 13px; margin-top: 4px; }
+.assessment { background: #e7f3ff; padding: 10px; border-radius: 4px; border-left: 4px solid #2e86c1; margin-top: 15px; }
+.assessment h6 { font-weight: bold; color: #2e86c1; margin-bottom: 8px; }
+.assessment-text { font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.4; }
+
+// Bayes Medical Test
+.bayes-legend h5 { margin-top: 20px; }
+.bayes-legend-item { margin-bottom: 15px; font-size: 13px; }
+.bayes-mark { font-size: 16px; margin-right: 8px; }
+.bayes-legend-key { font-style: italic; font-size: 12px; color: #666; }
+.bayes-result { font-size: 16px; font-weight: bold; background: #f8f9fa; padding: 15px; border-radius: 5px;
+  border-left: 4px solid #007bff; }
+.bayes-result .bayes-explain { font-weight: normal; font-style: italic; margin: 12px 0; }
+// Radio options with long labels: keep the button beside its label
+.lab-radio div { display: flex; align-items: flex-start; gap: 2px; }
+.lab-radio div input { margin-top: 4px; flex: none; }
+.contingency-params { margin-bottom: 24px; }

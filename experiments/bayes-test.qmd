@@ -2,11 +2,39 @@
 title: "Bayes Medical Test"
 ---
 
-See Bayesian reasoning in action with a medical-test simulator.
+How likely is it that someone who tests positive actually has the condition?
+Enter the prevalence and the test's sensitivity and specificity, and see the
+answer from Bayes' rule alongside a population of 400 people.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/bayesTest.js. -->
+```{=html}
+<div id="bayes-app"></div>
+<script type="module">
+  import { mountBayesTest } from "../js/modules/bayesTest.js";
+  mountBayesTest(document.getElementById("bayes-app"));
+</script>
+```
+
+## Understanding the Results
+
+- **Positive Predictive Value (PPV):** Probability of having the condition given a positive test
+- **Negative Predictive Value (NPV):** Probability of not having the condition given a negative test
+- **Key Insight:** Test accuracy depends heavily on disease prevalence in the population
+- **Clinical Implication:** Even highly accurate tests can have surprising results in low-prevalence populations
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+::: {.callout-tip}
+## Try this
+With the default test (95% sensitivity, 90% specificity), find the chance of
+having the condition after a positive result when the prevalence is 5%. Now
+raise the prevalence to 30%. Why does the same test become so much more
+informative?
+:::
 :::
