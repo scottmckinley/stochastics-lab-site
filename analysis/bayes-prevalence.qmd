@@ -2,11 +2,39 @@
 title: "Bayesian Prevalence"
 ---
 
-Bayesian inference for a prevalence with the Beta-Binomial conjugate model.
+Estimate a prevalence θ (the proportion of positives in a population) with
+the Beta–Binomial conjugate model. Choose a Beta(a, b) prior, enter the
+numbers of positive and negative outcomes, and see how the data update the
+prior into the posterior. Everything updates as you type or drag.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/bayesPrevalence.js. -->
+```{=html}
+<div id="bayes-prevalence-app"></div>
+<script type="module">
+  import { mountBayesPrevalence } from "../js/modules/bayesPrevalence.js";
+  mountBayesPrevalence(document.getElementById("bayes-prevalence-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+With a $\text{Beta}(a, b)$ prior and $k$ positives out of $n$ outcomes, the
+posterior is $\text{Beta}(a + k,\ b + n - k)$, with mean
+$\dfrac{a + k}{a + b + n}$. The prior acts like $a$ earlier positives and
+$b$ earlier negatives.
+
+::: {.callout-tip}
+## Try this
+Start with the uniform prior (a = b = 1) and 10 positives out of 50. Then try
+a strong prior that disagrees with the data, such as a = 40, b = 10. How far
+does the posterior move toward the observed proportion? Now multiply both
+counts by 10 (100 positives, 400 negatives). What happens to the prior's
+influence?
+:::
 :::

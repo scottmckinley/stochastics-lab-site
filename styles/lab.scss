@@ -153,3 +153,12 @@ h5, .h5 { font-size: 14px; }
 .relabel-results { background: #f8f9fa; padding: 15px; border-radius: 5px; border-left: 4px solid #007bff; margin-top: 1rem; }
 .relabel-results h5 { margin-top: 0; }
 .relabel-results p { margin-bottom: 0.6rem; }
+
+// Prior / posterior summaries (Bayesian Prevalence)
+.belief-box { padding: 10px; border-radius: 4px; height: 100%; }
+.belief-box h6 { font-weight: bold; margin-bottom: 8px; }
+.belief-body { font-family: var(--bs-font-monospace, monospace); font-size: 12px; line-height: 1.5; }
+.belief-prior { background: #e7f3ff; border-left: 4px solid #2E86C1; }
+.belief-prior h6 { color: #2E86C1; }
+.belief-post { background: #ffeaea; border-left: 4px solid #E74C3C; }
+.belief-post h6 { color: #E74C3C; }
