@@ -119,6 +119,60 @@ const FAMILIES = {
   },
 };
 
+// Formulas for the Distribution Essentials box (LaTeX; $…$ in notes is typeset)
+const ESSENTIALS = {
+  normal: {
+    density: { tex: String.raw`f(x)=\frac{1}{\sigma\sqrt{2\pi}}\,e^{-\frac{(x-\mu)^2}{2\sigma^2}}` },
+    cdf: { tex: String.raw`F(x)=\Phi\!\left(\frac{x-\mu}{\sigma}\right)`, note: '$\\Phi$ is the standard normal CDF. It has no closed form, which is why we use tables or software.' },
+    mean: { tex: String.raw`\mu` },
+    median: { tex: String.raw`\mu` },
+    sd: { tex: String.raw`\sigma` },
+  },
+  beta: {
+    density: { tex: String.raw`f(x)=\frac{x^{a-1}(1-x)^{b-1}}{B(a,b)},\quad 0\le x\le 1`, note: '$B(a,b)=\\Gamma(a)\\Gamma(b)/\\Gamma(a+b)$ makes the total area 1.' },
+    cdf: { tex: null, note: 'No simple closed form (it is the regularized incomplete beta function).' },
+    mean: { tex: String.raw`\mu=\frac{a}{a+b}` },
+    median: { tex: String.raw`\approx\frac{a-\frac13}{a+b-\frac23}`, note: 'An approximation, good when $a, b \\ge 1$ (there is no closed form). The value shown is the exact median.' },
+    sd: { tex: String.raw`\sigma=\sqrt{\frac{ab}{(a+b)^2(a+b+1)}}` },
+  },
+  exponential: {
+    density: { tex: String.raw`f(x)=\lambda e^{-\lambda x},\quad x\ge 0` },
+    cdf: { tex: String.raw`F(x)=1-e^{-\lambda x}` },
+    mean: { tex: String.raw`\mu=\frac{1}{\lambda}` },
+    median: { tex: String.raw`\frac{\ln 2}{\lambda}` },
+    sd: { tex: String.raw`\sigma=\frac{1}{\lambda}` },
+  },
+  gamma: {
+    density: { tex: String.raw`f(x)=\frac{\lambda^{\alpha}x^{\alpha-1}e^{-\lambda x}}{\Gamma(\alpha)},\quad x\ge 0` },
+    cdf: { tex: null, note: 'No simple closed form in general. For whole-number $\\alpha$, $F(x)=1-\\sum_{j=0}^{\\alpha-1}e^{-\\lambda x}\\frac{(\\lambda x)^j}{j!}$: the chance of at least $\\alpha$ Poisson arrivals (rate $\\lambda$) by time $x$.' },
+    mean: { tex: String.raw`\mu=\frac{\alpha}{\lambda}` },
+    median: { tex: String.raw`\approx\frac{\alpha-\frac13}{\lambda}`, note: 'An approximation for $\\alpha \\ge 1$ (there is no closed form). The value shown is the exact median.' },
+    sd: { tex: String.raw`\sigma=\frac{\sqrt{\alpha}}{\lambda}` },
+  },
+  t: {
+    density: { tex: String.raw`f(x)=\frac{\Gamma\!\left(\frac{\nu+1}{2}\right)}{\sqrt{\nu\pi}\,\Gamma\!\left(\frac{\nu}{2}\right)}\left(1+\frac{x^2}{\nu}\right)^{-\frac{\nu+1}{2}}`, note: '$\\nu$ is the degrees of freedom.' },
+    cdf: { tex: null, note: 'No simple closed form.' },
+    mean: { tex: String.raw`\mu=0`, note: 'Exists only when $\\nu > 1$.' },
+    median: { tex: String.raw`0` },
+    sd: { tex: String.raw`\sigma=\sqrt{\frac{\nu}{\nu-2}}`, note: 'Exists only when $\\nu > 2$.' },
+  },
+  uniform: {
+    density: { tex: String.raw`f(x)=\frac{1}{b-a},\quad a\le x\le b`, note: 'Here $a$ is the minimum and $b$ the maximum.' },
+    cdf: { tex: String.raw`F(x)=\frac{x-a}{b-a},\quad a\le x\le b` },
+    mean: { tex: String.raw`\mu=\frac{a+b}{2}` },
+    median: { tex: String.raw`\frac{a+b}{2}` },
+    sd: { tex: String.raw`\sigma=\frac{b-a}{\sqrt{12}}` },
+  },
+  triangular: {
+    density: { tex: String.raw`f(x)=\begin{cases}\dfrac{2(x-a)}{(b-a)(c-a)} & a\le x\le c\\[6pt] \dfrac{2(b-x)}{(b-a)(b-c)} & c< x\le b\end{cases}`, note: 'Here $a$ is the minimum, $c$ the mode and $b$ the maximum.' },
+    cdf: { tex: String.raw`F(x)=\begin{cases}\dfrac{(x-a)^2}{(b-a)(c-a)} & a\le x\le c\\[6pt] 1-\dfrac{(b-x)^2}{(b-a)(b-c)} & c< x\le b\end{cases}` },
+    mean: { tex: String.raw`\mu=\frac{a+b+c}{3}` },
+    median: { tex: String.raw`\begin{cases}a+\sqrt{\frac{(b-a)(c-a)}{2}} & c\ge\frac{a+b}{2}\\[4pt] b-\sqrt{\frac{(b-a)(b-c)}{2}} & c<\frac{a+b}{2}\end{cases}` },
+    sd: { tex: String.raw`\sigma=\sqrt{\frac{a^2+b^2+c^2-ab-ac-bc}{18}}` },
+  },
+};
+Object.entries(ESSENTIALS).forEach(([k, e]) => { FAMILIES[k].essentials = e; });
+
 export function mountContinuous(root) {
   mountCalculator(root, {
     kind: 'continuous', families: FAMILIES, selected: 'normal',

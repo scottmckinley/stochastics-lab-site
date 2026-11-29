@@ -81,3 +81,11 @@ h5, .h5 { font-size: 14px; }
 .lab-confirm-buttons { display: flex; gap: 8px; }
 
 .lab-check { margin: 8px 0 0; }
+
+// Distribution Essentials box
+.essentials .ess-row { margin-bottom: 10px; }
+.essentials .ess-label { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+.essentials .ess-formula { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.essentials .ess-formula .katex { font-size: 1.05em; }
+.essentials .ess-value { color: #337ab7; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+.essentials .ess-note { color: #737373; font-size: 12px; margin-top: 2px; }

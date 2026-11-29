@@ -127,3 +127,15 @@ export function checkboxInput(label, checked = false) {
   const node = el('div', { class: 'form-check lab-check' }, input, el('label', { for: id, class: 'form-check-label' }, label));
   return { node, get: () => input.checked, onChange: (fn) => input.addEventListener('change', fn) };
 }
+
+// Typeset a LaTeX string with KaTeX (loaded by Quarto on every page).
+// Falls back to the raw LaTeX if KaTeX is unavailable.
+export function tex(latex, { display = false } = {}) {
+  const span = el('span', { class: 'lab-tex' });
+  if (window.katex) {
+    span.innerHTML = window.katex.renderToString(latex, { displayMode: display, throwOnError: false });
+  } else {
+    span.textContent = latex;
+  }
+  return span;
+}

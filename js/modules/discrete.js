@@ -65,6 +65,39 @@ const FAMILIES = {
   },
 };
 
+// Formulas for the Distribution Essentials box (LaTeX; $…$ in notes is typeset)
+const ESSENTIALS = {
+  binomial: {
+    density: { tex: String.raw`P(X=k)=\binom{n}{k}p^{k}(1-p)^{n-k},\quad k=0,1,\dots,n` },
+    cdf: { tex: String.raw`P(X\le k)=\sum_{j=0}^{k}\binom{n}{j}p^{j}(1-p)^{n-j}`, note: 'No simpler closed form: add up the PMF.' },
+    mean: { tex: String.raw`\mu=np` },
+    median: { tex: String.raw`\lfloor np\rfloor\ \text{or}\ \lceil np\rceil`, note: 'The median is always one of these two whole numbers.' },
+    sd: { tex: String.raw`\sigma=\sqrt{np(1-p)}` },
+  },
+  hypergeometric: {
+    density: { tex: String.raw`P(X=k)=\dfrac{\binom{K}{k}\binom{N-K}{n-k}}{\binom{N}{n}}` },
+    cdf: { tex: null, note: 'No simple closed form: add up the PMF.' },
+    mean: { tex: String.raw`\mu=n\,\frac{K}{N}` },
+    median: { tex: null, note: 'No simple formula; it is close to the mean.' },
+    sd: { tex: String.raw`\sigma=\sqrt{n\,\frac{K}{N}\cdot\frac{N-K}{N}\cdot\frac{N-n}{N-1}}` },
+  },
+  poisson: {
+    density: { tex: String.raw`P(X=k)=\frac{e^{-\mu}\mu^{k}}{k!},\quad k=0,1,2,\dots` },
+    cdf: { tex: String.raw`P(X\le k)=e^{-\mu}\sum_{j=0}^{k}\frac{\mu^{j}}{j!}` },
+    mean: { tex: String.raw`\mu` },
+    median: { tex: String.raw`\approx\left\lfloor \mu+\tfrac{1}{3}-\tfrac{1}{50\mu}\right\rfloor`, note: 'A very accurate approximation (there is no exact closed form). The value shown is the exact median.' },
+    sd: { tex: String.raw`\sigma=\sqrt{\mu}` },
+  },
+  uniform: {
+    density: { tex: String.raw`P(X=k)=\frac{1}{b-a+1},\quad k=a,\dots,b`, note: 'Here $a$ is the minimum and $b$ the maximum.' },
+    cdf: { tex: String.raw`P(X\le k)=\frac{k-a+1}{b-a+1},\quad a\le k\le b` },
+    mean: { tex: String.raw`\mu=\frac{a+b}{2}` },
+    median: { tex: String.raw`\frac{a+b}{2}`, note: 'When $a+b$ is odd, both middle values are medians; the value shown is the smaller one.' },
+    sd: { tex: String.raw`\sigma=\sqrt{\frac{(b-a+1)^2-1}{12}}` },
+  },
+};
+Object.entries(ESSENTIALS).forEach(([k, e]) => { FAMILIES[k].essentials = e; });
+
 export function mountDiscrete(root) {
   mountCalculator(root, {
     kind: 'discrete', families: FAMILIES, selected: 'binomial',

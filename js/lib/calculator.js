@@ -6,8 +6,10 @@
 //   cdf(p, x),
 //   discrete:   support(p) → array of integers, pmf(p, x)
 //   continuous: range(p) → [lo, hi], pdf(p, x), quantile(p, q)
+//   essentials: { density, cdf, mean, median, sd } — each { tex, note? } (LaTeX
+//               shown in the Distribution Essentials box; tex may be null)
 
-import { el, well, numericInput, selectInput, radioButtons, placeholder } from './ui.js';
+import { el, well, numericInput, selectInput, radioButtons, tex } from './ui.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle } from './plots.js';
 
 const RESTRICTIONS = {
@@ -46,6 +48,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     { value: 'middle999', label: 'Middle 99.9%' },
   ], 'none');
   side.append(calcBtn, el('br'), el('br'), restriction.node);
+  const essentials = el('div', { class: 'well essentials' });
 
   // ── Main panel ─────────────────────────────────────────────────────────────
   const errorBox = el('div', { class: 'lab-error', style: 'display:none' });
@@ -76,7 +79,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
       el('div', { class: 'g-col-12 g-col-md-8' }, el('h5', {}, 'Probability Calculations'),
         calcType.node, ...Object.values(rows)))));
   root.replaceChildren(el('div', { class: 'grid', style: 'align-items:start' },
-    el('div', { class: 'g-col-12 g-col-lg-4' }, side), main));
+    el('div', { class: 'g-col-12 g-col-lg-4' }, side, essentials), main));
 
   const showPanel = () => {
     for (const [k, p] of Object.entries(panels)) p.panel.style.display = k === select.get() ? '' : 'none';
@@ -103,6 +106,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
       errorBox.style.display = '';
       [densPlot, cdfPlot].forEach((d) => { d.style.visibility = 'hidden'; });
       summary.replaceChildren();
+      drawEssentials(fam, null);
       Object.values(out).forEach((o) => { o.textContent = '—'; });
       return;
     }
@@ -112,6 +116,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     [densPlot, cdfPlot].forEach((d) => { if (!d.classList.contains('js-plotly-plot')) d.replaceChildren(); });
     if (discrete) drawDiscrete(fam, p); else drawContinuous(fam, p);
     drawSummary(fam, p);
+    drawEssentials(fam, p);
     drawProbabilities(fam, p);
   }
 
@@ -251,6 +256,40 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
         el('tr', {}, el('td', {}, 'Standard Deviation (σ)'), el('td', {}, fmt4(Math.sqrt(variance)))))));
   }
 
+  // Formulas for the selected family, with values for the current parameters
+  // (p is null when the parameters are invalid: formulas only)
+  function drawEssentials(fam, p) {
+    const e = fam.essentials;
+    let vals = {};
+    if (p) {
+      const { mean, variance } = fam.moments(p);
+      let median;
+      if (discrete) {
+        const xs = fam.support(p);
+        median = xs.find((x) => fam.cdf(p, x) >= 0.5 - 1e-12);
+      } else median = fam.quantile(p, 0.5);
+      vals = { mean, median, sd: Math.sqrt(variance) };
+    }
+    const row = (label, item, key) => {
+      if (!item) return null;
+      const val = key && p ? vals[key] : undefined;
+      return el('div', { class: 'ess-row' },
+        el('div', { class: 'ess-label' }, label),
+        item.tex ? el('div', { class: 'ess-formula' }, tex(`\\displaystyle ${item.tex}`),
+          val !== undefined ? el('span', { class: 'ess-value' }, Number.isFinite(val) ? `= ${+val.toFixed(4)}` : '(undefined)') : null) : null,
+        !item.tex && val !== undefined ? el('div', { class: 'ess-formula' },
+          el('span', { class: 'ess-value', style: 'margin-left:0' }, Number.isFinite(val) ? `= ${+val.toFixed(4)} for these parameters` : '(undefined)')) : null,
+        item.note ? el('div', { class: 'ess-note' }, ...noteParts(item.note)) : null);
+    };
+    essentials.replaceChildren(
+      el('h4', {}, 'Distribution Essentials'),
+      row(discrete ? 'PMF' : 'PDF', e.density),
+      row('CDF', e.cdf),
+      row('Mean', e.mean, 'mean'),
+      row('Median', e.median, 'median'),
+      row('Standard Deviation', e.sd, 'sd'));
+  }
+
   function drawProbabilities(fam, p) {
     const fmt = (v) => (Number.isFinite(v) ? clamp01(v).toFixed(3) : '');
     // Discrete: P(X ≥ v) = 1 − F(⌈v⌉ − 1); P(a ≤ X ≤ b) = F(b) − F(⌈a⌉ − 1)
@@ -264,6 +303,10 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
 
   draw();
 }
+
+// Note text with $…$ segments typeset as math
+const noteParts = (note) => note.split(/(\$[^$]+\$)/).filter(Boolean)
+  .map((part) => (part.startsWith('$') ? tex(part.slice(1, -1)) : part));
 
 const validShape = (s) => [s.x0, s.x1, s.y0, s.y1].every(Number.isFinite);
 
