@@ -8,7 +8,7 @@ import { el, well, actionButton, placeholder, numericInput, selectInput, radioBu
 import { dataSource, columnPicker, dataPreview, rowNumbers, groupPicker, splitByGroup, analysisColumns } from '../lib/dataUpload.js';
 import { mean, sd, median, round, ecdfPoints, beeswarmOffsets } from '../lib/stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle, plotConfig, dataBins } from '../lib/plots.js';
-import { pt } from '../vendor/stdlib.js';
+import { pt, dt } from '../vendor/stdlib.js';
 
 const ALTERNATIVES = [
   { value: 'two.sided', label: 'Two-sided (≠)' },
@@ -16,6 +16,8 @@ const ALTERNATIVES = [
   { value: 'less', label: 'One-sided (<)' },
 ];
 const FILL = [COLORS.steelblue, COLORS.coral];
+const P_RED = '#b2182b'; // p-value shading on the null distribution
+const T_MAX = 12;        // widest t axis drawn; larger statistics are marked at the edge
 const fmtP = (p) => (!Number.isFinite(p) ? 'NA' : p < 0.0001 ? '< 0.0001' : round(p));
 
 // Welch's two-sample t-test of H0: mean1 − mean2 = d0 (as R's t.test)
@@ -98,6 +100,8 @@ export function mountTwoSample(root) {
   const head1 = el('h5', { style: 'text-align:center; font-weight:bold' }, 'Column 1');
   const head2 = el('h5', { style: 'text-align:center; font-weight:bold' }, 'Column 2');
   const preview = el('div', { style: 'overflow-x:auto; max-width:100%' }, placeholder('Choose a CSV file to see its first rows.'));
+  const nullPlot = el('div', { style: 'height:320px' }, placeholder('Choose two groups, then press “Analyze!”.'));
+  const nullCaption = el('div', { class: 'null-caption' });
   const main = el('div', { class: 'g-col-12 g-col-lg-8' },
     well('Data Points', null, swarmPlot),
     well('Visualization', null, mainPlot),
@@ -106,6 +110,7 @@ export function mountTwoSample(root) {
       el('div', { class: 'g-col-12 g-col-md-4' }, head1, stats1),
       el('div', { class: 'g-col-12 g-col-md-4' }, head2, stats2),
       el('div', { class: 'g-col-12 g-col-md-4' }, el('h5', { style: 'text-align:center; font-weight:bold' }, 'Two-Sample t-Test'), testTable, pairedNote))),
+    well('Null Hypothesis Distribution', null, nullPlot, nullCaption),
     well('Data Preview (first 10 rows)', null, preview));
   root.replaceChildren(el('div', { class: 'grid', style: 'align-items:start' },
     el('div', { class: 'g-col-12 g-col-lg-4' }, side), main));
@@ -139,12 +144,82 @@ export function mountTwoSample(root) {
       rows.push([`Decision at α = ${a0}`, p < a0 ? 'Reject H₀' : 'Do not reject H₀']);
     }
     testTable.replaceChildren(table(rows));
+    drawNull({ t, df, p, d0, alt: alt.get(), names: [a.name, b.name] });
+  }
+
+  // The t distribution the test statistic follows if H0 is true, with the
+  // observed t marked and the p-value region shaded
+  async function drawNull({ t, df, p, d0, alt: side, names: [n1, n2] }) {
+    if (!Number.isFinite(t) || !Number.isFinite(df)) {
+      window.Plotly?.purge(nullPlot);
+      nullPlot.replaceChildren(placeholder('The test statistic can’t be computed for these data (e.g. both groups have no spread).'));
+      nullCaption.replaceChildren();
+      return;
+    }
+    await loadPlotly();
+    if (!nullPlot.classList.contains('js-plotly-plot')) nullPlot.replaceChildren();
+    const lim = Math.min(T_MAX, Math.max(4, Math.abs(t) + 1));
+    const N = 401;
+    const xs = Array.from({ length: N }, (_, i) => -lim + (2 * lim * i) / (N - 1));
+    const curve = xs.map((x) => dt(x, df));
+    // Tail regions: beyond t on the side(s) named by HA
+    const at = Math.abs(t);
+    const tails = side === 'greater' ? [[t, lim]] : side === 'less' ? [[-lim, t]]
+      : [[-lim, -at], [at, lim]];
+    const shade = tails.filter(([a, b]) => b > a).map(([a, b], k) => {
+      const seg = xs.filter((x) => x > a && x < b);
+      const x = [a, ...seg, b];
+      return {
+        type: 'scatter', mode: 'lines', x, y: x.map((v) => dt(v, df)), fill: 'tozeroy',
+        fillcolor: 'rgba(178,24,43,0.55)', line: { color: P_RED, width: 1 },
+        hoverinfo: 'skip', showlegend: k === 0, name: 'p-value area',
+      };
+    });
+    const peak = dt(0, df);
+    const tShown = Math.max(-lim, Math.min(lim, t));
+    const offScale = tShown !== t;
+    const traces = [
+      {
+        type: 'scatter', mode: 'lines', x: xs, y: curve, name: `t distribution, df = ${round(df, 2)}`,
+        line: { color: COLORS.steelblue, width: 2.5 },
+        hovertemplate: 't = %{x:.3f}<br>density %{y:.3f}<extra></extra>',
+      },
+      ...shade,
+    ];
+    const tLabel = `observed t = ${round(t, 3)}${offScale ? (t > 0 ? ' →' : ' ←') : ''}`;
+    window.Plotly.react(nullPlot, traces, baseLayout({
+      margin: { l: 55, r: 20, t: 30, b: 45 },
+      showlegend: true, legend: { x: 0.01, y: 0.98, xanchor: 'left', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.7)' },
+      xaxis: axisStyle({ title: { text: 't' }, range: [-lim, lim], zeroline: false }),
+      yaxis: axisStyle({ title: { text: 'Density' }, range: [0, peak * 1.25] }),
+      shapes: [{ type: 'line', x0: tShown, x1: tShown, y0: 0, y1: peak * 1.08, line: { color: '#222', width: 2, dash: 'dash' } }],
+      annotations: [{
+        x: tShown, y: peak * 1.08, text: tLabel, showarrow: false, yanchor: 'bottom',
+        xanchor: tShown > lim * 0.6 ? 'right' : tShown < -lim * 0.6 ? 'left' : 'center', font: { size: 12 },
+      }],
+    }), plotConfig);
+
+    // What the plot shows, in words
+    const diff = Number.isFinite(d0) ? d0 : 0;
+    const dir = side === 'greater' ? `at or above ${round(t, 3)}` : side === 'less' ? `at or below ${round(t, 3)}`
+      : `at least ${round(at, 3)} away from 0 in either direction`;
+    const pText = !Number.isFinite(p) ? 'NA' : p < 0.0001 ? 'less than 0.0001' : `${round(p)}`;
+    const tiny = Number.isFinite(p) && p < 0.001
+      ? ' Here it is too small to see: the observed t is far out in the tail.' : '';
+    nullCaption.replaceChildren(
+      el('p', {}, `If H₀ is true (mean of ${n1} − mean of ${n2} = ${diff}), the test statistic follows ` +
+        `(approximately) a t distribution with ${round(df, 2)} degrees of freedom: the blue curve. ` +
+        `The dashed line marks the observed t = ${round(t, 3)}` +
+        `${offScale ? ', which is off the scale shown' : ''}.`),
+      el('p', {}, `The red area is the p-value, ${pText}: the probability, if H₀ is true, of a t-statistic ${dir}.${tiny}`));
   }
 
   const clear = (msg) => {
     samples = null;
     plots.forEach((p) => { window.Plotly?.purge(p); p.replaceChildren(placeholder(msg)); });
-    [stats1, stats2, testTable].forEach((t) => t.replaceChildren());
+    [stats1, stats2, testTable, nullCaption].forEach((t) => t.replaceChildren());
+    window.Plotly?.purge(nullPlot);
+    nullPlot.replaceChildren(placeholder(msg));
   };
 
   let valueLabel = 'Value';
