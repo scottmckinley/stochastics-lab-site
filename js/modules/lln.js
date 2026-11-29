@@ -8,11 +8,19 @@ import { el, well, numericInput, radioButtons, actionButton, statTable, placehol
 import { distributionPicker, validateSpec, makeSampler, trueMoments } from '../lib/distributions.js';
 import { mean, sd, quantile, downloadCSV } from '../lib/stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle } from '../lib/plots.js';
+import { pnorm } from '../vendor/stdlib.js';
 
 const MAX_PATHS = 100;          // running-average paths drawn
 const MAX_POINTS_PER_PATH = 1500; // thin long paths so plots stay responsive
 const plotConfig = { responsive: true, displayModeBar: false };
 const fmt3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : 'undefined');
+
+// The CLT approximation x̄ ≈ N(μ, σ²/n): returns its SD, or null if μ or σ is undefined
+const normalSE = (r) => (Number.isFinite(r.mu) && Number.isFinite(r.sigma) && r.sigma > 0
+  ? r.sigma / Math.sqrt(r.n) : null);
+const normalLabel = 'N(μ, σ²/n)';
+const legendTop = { orientation: 'h', x: 1, xanchor: 'right', y: 1.02, yanchor: 'bottom', bgcolor: 'rgba(0,0,0,0)' };
+const curveX = ([lo, hi], k = 400) => Array.from({ length: k + 1 }, (_, i) => lo + ((hi - lo) * i) / k);
 
 export function mountLLN(root) {
   // ── Sidebar ────────────────────────────────────────────────────────────────
@@ -81,7 +89,9 @@ export function mountLLN(root) {
     well('Distribution of Sample Means',
       'Histogram and empirical CDF of the sample mean x̄ from each experiment. ' +
       '<b>Fixed Scale</b> keeps the population\'s range so you can watch x̄ converge to μ; ' +
-      '<b>Zoom In</b> centres on μ and spans all the sample means, to show the shape of their distribution.',
+      '<b>Zoom In</b> centres on μ and spans all the sample means, to show the shape of their distribution. ' +
+      'The dashed curves show the normal approximation N(μ, σ²/n) from the Central Limit Theorem ' +
+      '(the density appears under Zoom In).',
       scale.node, histPlot, ecdfPlot, el('br'),
       el('div', { class: 'grid' },
         el('div', { class: 'g-col-12 g-col-md-3' }, el('h5', {}, 'Simulation Results'), simTable),
@@ -271,12 +281,26 @@ export function mountLLN(root) {
       bars.color.push(iv && mid >= iv[0] && mid <= iv[1] ? COLORS.coral : COLORS.steelblue);
       bars.text.push(`x̄ in [${+breaks[j].toPrecision(4)}, ${+breaks[j + 1].toPrecision(4)})<br>Count: ${counts[j]}`);
     }
-    window.Plotly.react(histPlot, [{
+    const traces = [{
       type: 'bar', x: bars.x, y: bars.y, width: w * 0.9, text: bars.text, textposition: 'none',
-      marker: { color: bars.color, opacity: 0.7 }, hovertemplate: '%{text}<extra></extra>',
-    }], baseLayout({
-      title: nOut ? { text: `${nOut} sample mean${nOut > 1 ? 's fall' : ' falls'} outside the plotted range`, font: { size: 11 } } : undefined,
-      margin: { l: 55, r: 20, t: nOut ? 35 : 15, b: 45 },
+      marker: { color: bars.color, opacity: 0.7 }, hovertemplate: '%{text}<extra></extra>', showlegend: false,
+    }];
+    // Zoom In: overlay the N(μ, σ²/n) density, scaled to expected counts per bin
+    const se = normalSE(r);
+    const withCurve = scale.get() === 'zoom' && se;
+    if (withCurve) {
+      const x = curveX(xRange);
+      const scaleBy = r.xbars.length * w / (se * Math.sqrt(2 * Math.PI));
+      traces.push({
+        type: 'scatter', mode: 'lines', x, y: x.map((v) => scaleBy * Math.exp(-0.5 * ((v - r.mu) / se) ** 2)),
+        line: { color: 'black', dash: 'dash', width: 1.5 }, name: normalLabel, hoverinfo: 'skip',
+      });
+    }
+    window.Plotly.react(histPlot, traces, baseLayout({
+      title: nOut ? { text: `${nOut} sample mean${nOut > 1 ? 's fall' : ' falls'} outside the plotted range`, font: { size: 11 }, x: 0.05 } : undefined,
+      showlegend: Boolean(withCurve),
+      legend: legendTop,
+      margin: { l: 55, r: 20, t: nOut || withCurve ? 35 : 15, b: 45 },
       hoverlabel: { bgcolor: 'white' },
       xaxis: axisStyle({ title: { text: 'Sample Mean (x̄)' }, range: xRange }),
       yaxis: axisStyle({ title: { text: 'Count' } }),
@@ -300,8 +324,19 @@ export function mountLLN(root) {
         line: { shape: 'hv', color: COLORS.steelblue, width: 1.5 }, hoverinfo: 'skip' },
       { x: xs, y: F, type: 'scatter', mode: 'markers', marker: { color: COLORS.steelblue, size: 3 },
         text: xs.map((x, i) => `x̄: ${+x.toPrecision(4)}<br>F(x̄): ${F[i].toFixed(3)}`),
-        hovertemplate: '%{text}<extra></extra>' },
+        hovertemplate: '%{text}<extra></extra>', showlegend: false },
     ];
+    // N(μ, σ²/n) CDF for comparison (extra points near μ keep it smooth when σ/√n is tiny)
+    const se = normalSE(r);
+    if (se) {
+      const x = [...curveX(xRange), ...curveX([r.mu - 5 * se, r.mu + 5 * se])]
+        .filter((v) => v >= xLo && v <= xHi).sort((a, b) => a - b);
+      traces.push({
+        type: 'scatter', mode: 'lines', x, y: x.map((v) => pnorm(v, r.mu, se)),
+        line: { color: 'black', dash: 'dash', width: 1.5 }, name: normalLabel, hoverinfo: 'skip',
+      });
+    }
+    traces[0].showlegend = false;
     const shapes = [];
     const iv = selectedInterval(r);
     if (iv) {
@@ -317,7 +352,9 @@ export function mountLLN(root) {
     }
     if (Number.isFinite(r.mu)) shapes.push(vline(r.mu));
     window.Plotly.react(ecdfPlot, traces, baseLayout({
-      margin: { l: 55, r: 20, t: 15, b: 45 },
+      showlegend: Boolean(se),
+      legend: legendTop,
+      margin: { l: 55, r: 20, t: se ? 35 : 15, b: 45 },
       hoverlabel: { bgcolor: 'white' },
       xaxis: axisStyle({ title: { text: 'Sample Mean (x̄)' }, range: xRange }),
       yaxis: axisStyle({ title: { text: 'Empirical CDF' }, range: [-0.02, 1.02], tickvals: [0, 0.25, 0.5, 0.75, 1] }),
