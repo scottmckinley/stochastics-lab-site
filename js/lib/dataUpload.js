@@ -39,8 +39,12 @@ export const EXAMPLES = [
   },
   {
     file: 'mlb-team-batting.csv',
-    label: 'MLB team batting (runs, BA, OBP, SLG, …)',
-    columns: { oneSample: 'R', correlation: { x: 'OBP', y: 'R' } },
+    label: 'MLB team batting (runs, BA, OBP, SLG, …; AL and NL)',
+    columns: {
+      oneSample: 'R',
+      correlation: { x: 'OBP', y: 'R' },
+      twoSample: { mode: 'groups', value: 'R', group: 'League', g1: 'AL', g2: 'NL', one: 'OBP', two: 'SLG' },
+    },
   },
 ];
 
