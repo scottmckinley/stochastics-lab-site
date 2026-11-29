@@ -25,8 +25,8 @@ const FAMILIES = {
   normal: {
     label: 'Normal',
     params: [
-      { key: 'mean', label: 'Mean (μ):', value: 0 },
-      { key: 'sd', label: 'Standard Deviation (σ):', value: 1, min: 0.01 },
+      { key: 'mean', label: 'Mean (μ):', value: 0, step: 0.1, slider: [-10, 10] },
+      { key: 'sd', label: 'Standard Deviation (σ):', value: 1, min: 0.01, step: 0.1, slider: [0.1, 10] },
     ],
     check: ({ sd }) => (sd <= 0 ? 'σ must be positive.' : null),
     title: ({ mean, sd }) => `Normal Distribution (μ = ${mean}, σ = ${sd})`,
@@ -39,8 +39,8 @@ const FAMILIES = {
   beta: {
     label: 'Beta',
     params: [
-      { key: 'a', label: 'a:', value: 2, min: 0.01, step: 0.1 },
-      { key: 'b', label: 'b:', value: 5, min: 0.01, step: 0.1 },
+      { key: 'a', label: 'a:', value: 2, min: 0.01, step: 0.1, slider: [0.1, 20] },
+      { key: 'b', label: 'b:', value: 5, min: 0.01, step: 0.1, slider: [0.1, 20] },
     ],
     check: ({ a, b }) => (a <= 0 || b <= 0 ? 'a and b must be positive.' : null),
     title: ({ a, b }) => `Beta Distribution (a = ${a}, b = ${b})`,
@@ -52,7 +52,7 @@ const FAMILIES = {
   },
   exponential: {
     label: 'Exponential',
-    params: [{ key: 'lambda', label: 'Rate (λ):', value: 1, min: 0.01, step: 0.1 }],
+    params: [{ key: 'lambda', label: 'Rate (λ):', value: 1, min: 0.01, step: 0.1, slider: [0.1, 10] }],
     check: ({ lambda }) => (lambda <= 0 ? 'λ must be positive.' : null),
     title: ({ lambda }) => `Exponential Distribution (λ = ${lambda})`,
     range: ({ lambda }) => [0, qexp(0.999, lambda)],
@@ -64,8 +64,8 @@ const FAMILIES = {
   gamma: {
     label: 'Gamma',
     params: [
-      { key: 'alpha', label: 'Shape (α):', value: 2, min: 0.01, step: 0.1 },
-      { key: 'lambda', label: 'Rate (λ):', value: 1, min: 0.01, step: 0.1 },
+      { key: 'alpha', label: 'Shape (α):', value: 2, min: 0.01, step: 0.1, slider: [0.1, 20] },
+      { key: 'lambda', label: 'Rate (λ):', value: 1, min: 0.01, step: 0.1, slider: [0.1, 10] },
     ],
     check: ({ alpha, lambda }) => (alpha <= 0 || lambda <= 0 ? 'α and λ must be positive.' : null),
     title: ({ alpha, lambda }) => `Gamma Distribution (α = ${alpha}, λ = ${lambda})`,
@@ -77,7 +77,7 @@ const FAMILIES = {
   },
   t: {
     label: 't-Distribution',
-    params: [{ key: 'df', label: 'Degrees of Freedom:', value: 5, min: 1 }],
+    params: [{ key: 'df', label: 'Degrees of Freedom:', value: 5, min: 1, step: 1, slider: [1, 50] }],
     check: ({ df }) => (df <= 0 ? 'Degrees of freedom must be positive.' : null),
     title: ({ df }) => `t-Distribution (df = ${df})`,
     // ±4 SD when the variance exists; otherwise the central 95%
@@ -90,8 +90,8 @@ const FAMILIES = {
   uniform: {
     label: 'Uniform',
     params: [
-      { key: 'min', label: 'Minimum:', value: 0 },
-      { key: 'max', label: 'Maximum:', value: 1 },
+      { key: 'min', label: 'Minimum:', value: 0, step: 0.1, slider: [-10, (p) => p.max] },
+      { key: 'max', label: 'Maximum:', value: 1, step: 0.1, slider: [(p) => p.min, 10] },
     ],
     check: ({ min, max }) => (min >= max ? 'Minimum must be less than maximum.' : null),
     title: ({ min, max }) => `Uniform Distribution (${min} to ${max})`,
@@ -104,9 +104,9 @@ const FAMILIES = {
   triangular: {
     label: 'Triangular',
     params: [
-      { key: 'min', label: 'Minimum:', value: 0 },
-      { key: 'mode', label: 'Mode:', value: 0.5 },
-      { key: 'max', label: 'Maximum:', value: 1 },
+      { key: 'min', label: 'Minimum:', value: 0, step: 0.1, slider: [-10, (p) => p.mode] },
+      { key: 'mode', label: 'Mode:', value: 0.5, step: 0.01, slider: [(p) => p.min, (p) => p.max] },
+      { key: 'max', label: 'Maximum:', value: 1, step: 0.1, slider: [(p) => p.mode, 10] },
     ],
     check: ({ min, mode, max }) => (min >= max ? 'Minimum must be less than maximum.'
       : mode < min || mode > max ? 'Mode must lie between minimum and maximum.' : null),

@@ -89,3 +89,16 @@ h5, .h5 { font-size: 14px; }
 .essentials .ess-formula .katex { font-size: 1.05em; }
 .essentials .ess-value { color: #337ab7; font-weight: 600; margin-left: 6px; white-space: nowrap; }
 .essentials .ess-note { color: #737373; font-size: 12px; margin-top: 2px; }
+
+// Calculator inputs: number box with a slider underneath
+.calc-param { margin-bottom: 14px; }
+.calc-param > label { display: block; font-weight: 700; margin-bottom: 5px; }
+.calc-param .form-control { font-size: 14px; }
+.calc-param .form-range { margin-top: 6px; }
+.calc-sliders { display: flex; gap: 16px; margin: -4px 0 12px; }
+.calc-slider { flex: 1; display: flex; align-items: center; gap: 6px; }
+.calc-slider-label { font-size: 12px; color: #737373; }
+.calc-param .form-range::-webkit-slider-runnable-track,
+.calc-sliders .form-range::-webkit-slider-runnable-track { background-color: #cfd6dd; }
+.calc-param .form-range::-moz-range-track,
+.calc-sliders .form-range::-moz-range-track { background-color: #cfd6dd; }

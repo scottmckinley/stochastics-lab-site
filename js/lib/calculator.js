@@ -1,7 +1,9 @@
 // Shared engine for the probability calculators (discrete and continuous).
 //
 // A calculator is defined by a set of families. Each family supplies:
-//   label, params [{key, label, value, min, max, step}], check(p) → error | null,
+//   label, params [{key, label, value, min, max, step, slider}], check(p) → error | null,
+//     (slider: [lo, hi] default slider range; either end may be a function of
+//      the current parameters, e.g. K's upper end is N)
 //   title(p), moments(p) → { mean, variance } (NaN where undefined),
 //   cdf(p, x),
 //   discrete:   support(p) → array of integers, pmf(p, x)
@@ -9,7 +11,7 @@
 //   essentials: { density, cdf, mean, median, sd } — each { tex, note? } (LaTeX
 //               shown in the Distribution Essentials box; tex may be null)
 
-import { el, well, numericInput, selectInput, radioButtons, tex } from './ui.js';
+import { el, well, selectInput, radioButtons, tex } from './ui.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle } from './plots.js';
 
 const RESTRICTIONS = {
@@ -24,6 +26,45 @@ const BAR = { color: COLORS.coral, width: 3 };
 const clamp01 = (p) => Math.min(1, Math.max(0, p));
 const fmt4 = (v) => (Number.isFinite(v) ? String(+v.toFixed(4)) : 'Undefined');
 
+// A number box with a slider underneath, kept in sync. Dragging updates the
+// box; typing moves the slider, and a typed value outside the slider's range
+// stretches the range to include it (the stretch lasts until the page reloads).
+let linkedId = 0;
+function linkedInput({ label, ariaLabel, value, step = 0.1, min, max, onChange }) {
+  const id = `calc-in-${++linkedId}`;
+  const box = el('input', { type: 'number', id, class: 'form-control', value, step: 'any', min, max });
+  const slider = el('input', { type: 'range', class: 'form-range', 'aria-label': ariaLabel || label || 'value', step });
+  let base = [0, 1];
+  let ext = [Infinity, -Infinity];
+  const get = () => (box.value.trim() === '' ? NaN : Number(box.value));
+  const fit = () => {
+    const v = get();
+    const lo = Math.min(base[0], ext[0], Number.isFinite(v) ? v : Infinity);
+    const hi = Math.max(base[1], ext[1], Number.isFinite(v) ? v : -Infinity);
+    slider.min = lo;
+    slider.max = hi > lo ? hi : lo + step;
+    slider.step = step;
+    if (Number.isFinite(v)) slider.value = v;
+  };
+  const decimals = () => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  slider.addEventListener('input', () => { box.value = +Number(slider.value).toFixed(decimals()); onChange('drag'); });
+  box.addEventListener('input', () => {
+    const v = get();
+    if (Number.isFinite(v)) { ext = [Math.min(ext[0], v), Math.max(ext[1], v)]; fit(); }
+    onChange('type');
+  });
+  const setStep = (st) => { step = st; fit(); };
+  const setBase = (lo, hi) => { if (Number.isFinite(lo) && Number.isFinite(hi)) { base = [lo, hi]; fit(); } };
+  const node = label
+    ? el('div', { class: 'calc-param' }, el('label', { for: id, html: label }), box, slider)
+    : null;
+  return { node, box, slider, get, setBase, setStep };
+}
+
+// A "nice" slider step giving roughly 200 positions across [lo, hi]
+const niceStep = (lo, hi) => 10 ** Math.floor(Math.log10((hi - lo) / 200 || 1));
+const resolve = (v, p) => (typeof v === 'function' ? v(p) : v);
+
 export function mountCalculator(root, { kind, families, selected, calcDefaults }) {
   const discrete = kind === 'discrete';
 
@@ -35,19 +76,29 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
   const panels = {};
   for (const [key, f] of Object.entries(families)) {
     const panel = el('div', { style: 'display:none' });
-    const inputs = f.params.map((p) => ({ key: p.key, ctl: numericInput(p.label, p.value, p) }));
-    inputs.forEach((i) => { panel.append(i.ctl.node); i.ctl.input.addEventListener('input', schedule); });
-    panels[key] = { panel, get: () => Object.fromEntries(inputs.map((i) => [i.key, i.ctl.get()])) };
+    const inputs = f.params.map((d) => ({ d, ctl: linkedInput({ label: d.label, value: d.value, step: d.step ?? 0.1,
+      min: d.min, max: d.max, onChange: onInput }) }));
+    inputs.forEach((i) => panel.append(i.ctl.node));
+    const get = () => Object.fromEntries(inputs.map((i) => [i.d.key, i.ctl.get()]));
+    // Slider ranges, recomputed as parameters change (e.g. K can go up to N)
+    const updateRanges = () => {
+      const cur = get();
+      inputs.forEach(({ d, ctl }) => {
+        const [lo, hi] = d.slider || [d.min ?? 0, d.max ?? 10];
+        ctl.setBase(resolve(lo, cur), resolve(hi, cur));
+      });
+    };
+    updateRanges();
+    panels[key] = { panel, get, updateRanges };
     side.append(panel);
   }
-  const calcBtn = el('button', { type: 'button', class: 'btn btn-primary', onclick: () => draw() }, 'Calculate');
   const restriction = selectInput('Range Restriction:', [
     { value: 'none', label: 'No restriction' },
     { value: 'middle95', label: 'Middle 95%' },
     { value: 'middle99', label: 'Middle 99%' },
     { value: 'middle999', label: 'Middle 99.9%' },
   ], 'none');
-  side.append(calcBtn, el('br'), el('br'), restriction.node);
+  side.append(restriction.node);
   const essentials = el('div', { class: 'well essentials' });
 
   // ── Main panel ─────────────────────────────────────────────────────────────
@@ -60,14 +111,18 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     { label: 'Middle Interval', value: 'middle' },
     { label: 'Right Tail', value: 'right' },
   ], 'left', { inline: true });
-  const box = (v) => el('input', { type: 'number', class: 'form-control', value: v, step: discrete ? 1 : 0.1, oninput: schedule });
-  const leftIn = box(calcDefaults.left), rightIn = box(calcDefaults.right);
-  const midLo = box(calcDefaults.lower), midHi = box(calcDefaults.upper);
+  // Probability inputs: a box in the formula, with a slider spanning the plotted range
+  const query = (v, label) => linkedInput({ value: v, step: discrete ? 1 : 0.01, label: null, onChange: onInput, ariaLabel: label });
+  const leftIn = query(calcDefaults.left, 'x for P(X ≤ x)'), rightIn = query(calcDefaults.right, 'x for P(X ≥ x)');
+  const midLo = query(calcDefaults.lower, 'lower end of the interval'), midHi = query(calcDefaults.upper, 'upper end of the interval');
+  const sliderRow = (...items) => el('div', { class: 'calc-sliders' },
+    ...items.map(([lab, c]) => el('div', { class: 'calc-slider' }, lab ? el('span', { class: 'calc-slider-label' }, lab) : null, c.slider)));
   const out = { left: el('span', { class: 'calc-result' }), right: el('span', { class: 'calc-result' }), middle: el('span', { class: 'calc-result' }) };
   const rows = {
-    left: el('div', { class: 'calc-row' }, 'P( X ≤ ', leftIn, ' ) = ', out.left),
-    middle: el('div', { class: 'calc-row' }, 'P( ', midLo, ' ≤ X ≤ ', midHi, ' ) = ', out.middle),
-    right: el('div', { class: 'calc-row' }, 'P( X ≥ ', rightIn, ' ) = ', out.right),
+    left: el('div', {}, el('div', { class: 'calc-row' }, 'P( X ≤ ', leftIn.box, ' ) = ', out.left), sliderRow([null, leftIn])),
+    middle: el('div', {}, el('div', { class: 'calc-row' }, 'P( ', midLo.box, ' ≤ X ≤ ', midHi.box, ' ) = ', out.middle),
+      sliderRow(['lower', midLo], ['upper', midHi])),
+    right: el('div', {}, el('div', { class: 'calc-row' }, 'P( X ≥ ', rightIn.box, ' ) = ', out.right), sliderRow([null, rightIn])),
   };
 
   const main = el('div', { class: 'g-col-12 g-col-lg-8' }, well(null, null,
@@ -89,16 +144,27 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
   calcType.onChange(() => draw());
   showPanel();
 
-  // Redraw shortly after typing stops
+  // Typing redraws shortly after typing stops; dragging redraws every frame
   let timer = null;
-  function schedule() { clearTimeout(timer); timer = setTimeout(draw, 150); }
+  let framePending = false;
+  function onInput(how) {
+    if (how === 'drag') {
+      if (framePending) return;
+      framePending = true;
+      requestAnimationFrame(() => { framePending = false; draw(); });
+    } else {
+      clearTimeout(timer);
+      timer = setTimeout(draw, 150);
+    }
+  }
 
-  const num = (i) => (i.value.trim() === '' ? NaN : Number(i.value));
+  const num = (c) => c.get();
 
   // ── Drawing ────────────────────────────────────────────────────────────────
   async function draw() {
     const fam = families[select.get()];
     const p = panels[select.get()].get();
+    panels[select.get()].updateRanges();
     const err = Object.values(p).some((v) => !Number.isFinite(v)) ? 'Please fill in every parameter.' : fam.check(p);
     for (const r of Object.entries(rows)) r[1].style.display = r[0] === calcType.get() ? '' : 'none';
     if (err) {
@@ -171,6 +237,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     const probs = xs.map((x) => fam.pmf(p, x));
     const sel = selection();
     const tickvals = integerTicks(xs);
+    [leftIn, rightIn, midLo, midHi].forEach((c) => c.setBase(xs[0], xs[xs.length - 1]));
     const xr = [xs[0] - 0.6, xs[xs.length - 1] + 0.6];
 
     window.Plotly.react(densPlot, [
@@ -211,6 +278,8 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
       hi = Math.min(hi, fam.quantile(p, rr.hi));
       title += ` (${rr.label})`;
     }
+    const qStep = niceStep(lo, hi);
+    [leftIn, rightIn, midLo, midHi].forEach((c) => { c.setStep(qStep); c.setBase(lo, hi); });
     // 500 grid points plus the exact query endpoints, so shading edges are sharp
     const grid = Array.from({ length: 500 }, (_, i) => lo + ((hi - lo) * i) / 499);
     const extra = [num(leftIn), num(rightIn), num(midLo), num(midHi)].filter((v) => v > lo && v < hi);
@@ -258,7 +327,13 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
 
   // Formulas for the selected family, with values for the current parameters
   // (p is null when the parameters are invalid: formulas only)
+  let essentialsKey = null;
   function drawEssentials(fam, p) {
+    // Formulas only change with the distribution or its parameters, not while
+    // a probability slider is dragged
+    const key = `${fam.label}|${JSON.stringify(p)}`;
+    if (key === essentialsKey) return;
+    essentialsKey = key;
     const e = fam.essentials;
     let vals = {};
     if (p) {

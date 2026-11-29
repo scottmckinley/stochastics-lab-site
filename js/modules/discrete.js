@@ -10,8 +10,8 @@ const FAMILIES = {
   binomial: {
     label: 'Binomial',
     params: [
-      { key: 'n', label: 'Number of trials (n):', value: 10, min: 1, step: 1 },
-      { key: 'p', label: 'Probability of success (p):', value: 0.25, min: 0, max: 1, step: 0.01 },
+      { key: 'n', label: 'Number of trials (n):', value: 10, min: 1, step: 1, slider: [1, 100] },
+      { key: 'p', label: 'Probability of success (p):', value: 0.25, min: 0, max: 1, step: 0.01, slider: [0, 1] },
     ],
     check: ({ n, p }) => (!whole(n) || n < 1 ? 'n must be a positive whole number.' : p < 0 || p > 1 ? 'p must be between 0 and 1.' : null),
     title: ({ n, p }) => `Binomial Distribution (n = ${n}, p = ${p})`,
@@ -23,9 +23,9 @@ const FAMILIES = {
   hypergeometric: {
     label: 'Hypergeometric',
     params: [
-      { key: 'N', label: 'Total population size (N):', value: 50, min: 1, step: 1 },
-      { key: 'K', label: 'Target group size (K):', value: 20, min: 0, step: 1 },
-      { key: 'n', label: 'Number of selections (n):', value: 10, min: 1, step: 1 },
+      { key: 'N', label: 'Total population size (N):', value: 50, min: 1, step: 1, slider: [1, 200] },
+      { key: 'K', label: 'Target group size (K):', value: 20, min: 0, step: 1, slider: [0, (p) => p.N] },
+      { key: 'n', label: 'Number of selections (n):', value: 10, min: 1, step: 1, slider: [1, (p) => p.N] },
     ],
     check: ({ N, K, n }) => (!whole(N, K, n) ? 'N, K and n must be whole numbers.'
       : K > N || n > N ? 'K ≤ N and n ≤ N required.' : K < 0 || n < 1 ? 'K must be at least 0 and n at least 1.' : null),
@@ -40,7 +40,7 @@ const FAMILIES = {
   },
   poisson: {
     label: 'Poisson',
-    params: [{ key: 'mu', label: 'Mean parameter (μ):', value: 5, min: 0.1, step: 0.1 }],
+    params: [{ key: 'mu', label: 'Mean parameter (μ):', value: 5, min: 0.1, step: 0.1, slider: [0.1, 30] }],
     check: ({ mu }) => (mu <= 0 ? 'μ must be positive.' : null),
     title: ({ mu }) => `Poisson Distribution (μ = ${mu})`,
     // Mean ± 4 SD, but at least 0–15
@@ -52,8 +52,8 @@ const FAMILIES = {
   uniform: {
     label: 'Uniform (on selected integers)',
     params: [
-      { key: 'min', label: 'Minimum:', value: 1, min: 0, step: 1 },
-      { key: 'max', label: 'Maximum:', value: 10, min: 1, step: 1 },
+      { key: 'min', label: 'Minimum:', value: 1, min: 0, step: 1, slider: [0, (p) => p.max] },
+      { key: 'max', label: 'Maximum:', value: 10, min: 1, step: 1, slider: [(p) => p.min, 100] },
     ],
     check: ({ min, max }) => (!whole(min, max) ? 'Minimum and maximum must be whole numbers.'
       : min > max ? 'Minimum cannot exceed maximum.' : null),
