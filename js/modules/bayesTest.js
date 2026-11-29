@@ -29,7 +29,7 @@ export function mountBayesTest(root) {
   const btn = el('button', { type: 'button', class: 'btn btn-primary btn-run', onclick: () => { shown = true; draw(); } },
     'How should I interpret this result?');
   const help = (t) => el('span', { class: 'help-block' }, t);
-  const side = well('Medical Test Parameters', 'Enter the characteristics of the medical test and population:',
+  const side = well('Diagnostic Test Parameters', 'Enter the characteristics of the diagnostic test and population:',
     prevalence.node, sensitivity.node, specificity.node, result.node, btn, message, el('br'),
     help('Sensitivity: Probability of testing positive when condition is present'),
     help('Specificity: Probability of testing negative when condition is absent'));
