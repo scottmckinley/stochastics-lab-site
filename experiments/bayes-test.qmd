@@ -19,8 +19,8 @@ answer from Bayes' rule alongside a population of 400 people.
 
 - **Positive Predictive Value (PPV):** Probability of having the condition given a positive test
 - **Negative Predictive Value (NPV):** Probability of not having the condition given a negative test
-- **Key Insight:** Test accuracy depends heavily on disease prevalence in the population
-- **Clinical Implication:** Even highly accurate tests can have surprising results in low-prevalence populations
+- **Key Insight:** Test accuracy depends heavily on prevalence in the population
+- **Practical Implication:** Even highly accurate tests can have surprising results in low-prevalence populations
 
 ::: {.lab-notes}
 ## Notes
