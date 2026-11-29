@@ -1,0 +1,23 @@
+# Deploys the old-domain redirect (redirect/). Runs when files in redirect/
+# change, or by hand from the Actions tab ("Run workflow").
+name: Deploy old-domain redirect
+
+on:
+  push:
+    branches: [main]
+    paths: ['redirect/**']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy redirect Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          workingDirectory: redirect
+          command: deploy

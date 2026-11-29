@@ -6,7 +6,7 @@ See how a permutation test works. Choose two groups, then shuffle the group
 labels many times at random. Each shuffle gives a difference of means; if the
 labels don't matter, the observed difference should look like one of these.
 The groups can be **two columns**, or **one column split by a group column**
-(such as League = AL or NL). Your file is read in your own browser and is
+(such as Division = D1 or D2). Your file is read in your own browser and is
 never uploaded anywhere.
 
 <!-- The interactive tool. Its code lives in js/modules/relabel.js. -->
@@ -32,16 +32,16 @@ the shuffles themselves build the null distribution.
 
 ::: {.callout-tip}
 ## Try this
-The example compares home runs for American League and National League
-teams. Run the relabeling a few times. How much does the p-value change from
-run to run with 1,000 relabelings? With 10,000? How close does it come to the
-Welch t-test p-value shown under the results?
+The example compares **Hitting.Pct.** for Division 1 and Division 2 volleyball
+teams. Where does the observed difference fall relative to the relabeled
+ones, and what does that say about the p-value?
 :::
 
 ::: {.callout-tip}
 ## Try this
-Load the volleyball D1/D2 example and compare **Hitting.Pct.** by Division.
-Where does the observed difference fall relative to the relabeled ones, and
-what does that say about the p-value?
+Load the MLB example and compare **HR** by League (AL vs NL). Run the
+relabeling a few times. How much does the p-value change from run to run with
+1,000 relabelings? With 10,000? How close does it come to the Welch t-test
+p-value shown under the results?
 :::
 :::

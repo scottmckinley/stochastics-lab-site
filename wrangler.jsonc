@@ -8,7 +8,8 @@
     "not_found_handling": "404-page"
   },
   // stochastics-lab.app serves the new site. beta.stochastics-lab.net stays
-  // as a second address; stochastics-lab.net itself still serves the Shiny app.
+  // as a second address. stochastics-lab.net and www redirect here through a
+  // separate Worker (redirect/wrangler.jsonc).
   "workers_dev": false,
   "routes": [
     { "pattern": "stochastics-lab.app", "custom_domain": true },

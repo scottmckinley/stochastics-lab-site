@@ -1,0 +1,13 @@
+// A tiny Worker that redirects the old domain to the new site. It is separate
+// from the main site (../wrangler.jsonc) so that only visits to the old
+// address run any code; the main site stays purely static files.
+{
+  "name": "stochastics-lab-redirect",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "stochastics-lab.net", "custom_domain": true },
+    { "pattern": "www.stochastics-lab.net", "custom_domain": true }
+  ]
+}

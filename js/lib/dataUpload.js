@@ -28,7 +28,7 @@ export const EXAMPLES = [
   {
     file: 'volleyball-d1-d2.csv',
     label: 'NCAA D1 and D2 volleyball teams (with a Division column)',
-    defaultFor: ['twoSample'],
+    defaultFor: ['twoSample', 'relabel'],
     columns: {
       oneSample: { column: 'Hitting.Pct.', h0: 0.2 },
       correlation: { x: 'Hitting.Pct.', y: 'Win.Pct' },
@@ -41,8 +41,7 @@ export const EXAMPLES = [
   },
   {
     file: 'mlb-team-batting.csv',
-    label: 'MLB team batting (runs, BA, OBP, SLG, …; AL and NL)',
-    defaultFor: ['relabel'],
+    label: 'MLB team batting, 2025 season (runs, BA, OBP, SLG, …; AL and NL)',
     columns: {
       oneSample: { column: 'R', h0: 700 },
       correlation: { x: 'OBP', y: 'R' },
