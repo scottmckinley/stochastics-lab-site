@@ -2,11 +2,30 @@
 title: "Binomial Experiments"
 ---
 
-Flip coins in bulk, watch random walks unfold, and drop balls through a Plinko board.
+Flip $n$ coins, each landing heads with probability $\theta$, and count the
+successes. Repeat the experiment many times and compare the counts with the
+Binomial$(n, \theta)$ distribution.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/binomial.js. -->
+```{=html}
+<div id="binomial-app"></div>
+<script type="module">
+  import { mountBinomial } from "../js/modules/binomial.js";
+  mountBinomial(document.getElementById("binomial-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+::: {.callout-tip}
+## Try this
+With $n = 30$ and $\theta = 0.5$, what proportion of experiments give 20 or
+more successes? Would 20 heads in 30 flips make you doubt that a coin is fair?
+:::
 :::

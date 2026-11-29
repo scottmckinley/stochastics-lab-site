@@ -2,11 +2,31 @@
 title: "Poisson Arrivals"
 ---
 
-Simulate Poisson arrival processes and examine how counts distribute.
+Arrivals occur at random at rate $\lambda$ per unit time. Simulate the arrival
+times over $[0, t]$ and compare the number of arrivals, $N$, across many
+experiments with the Poisson$(\lambda t)$ distribution.
 
-::: {.callout-note}
-## Coming soon
-This tool is being moved over from the original Stochastics Lab. Until it
-arrives here, use the current version at
-[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+<!-- The interactive tool. Its code lives in js/modules/poisson.js. -->
+```{=html}
+<div id="poisson-app"></div>
+<script type="module">
+  import { mountPoisson } from "../js/modules/poisson.js";
+  mountPoisson(document.getElementById("poisson-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work.
+-->
+
+::: {.callout-tip}
+## Try this
+Compare the sample mean and sample standard deviation of $N$ with
+$\lambda t$ and $\sqrt{\lambda t}$. Then look at the example processes: do
+the arrival times look evenly spread, or do they clump?
+:::
 :::
