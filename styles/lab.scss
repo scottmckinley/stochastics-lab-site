@@ -148,3 +148,8 @@ h5, .h5 { font-size: 14px; }
 
 // Header inside the Data Points box (Two-sample)
 .diff-head { margin: 1rem 0 0.25rem; font-size: 1.05rem; }
+
+// Results panel under the relabeling histogram (Random Relabeling)
+.relabel-results { background: #f8f9fa; padding: 15px; border-radius: 5px; border-left: 4px solid #007bff; margin-top: 1rem; }
+.relabel-results h5 { margin-top: 0; }
+.relabel-results p { margin-bottom: 0.6rem; }

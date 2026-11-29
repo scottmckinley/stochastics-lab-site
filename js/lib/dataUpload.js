@@ -5,13 +5,13 @@
 // built-in datasets); columnPicker() gives a column menu that refills when
 // new data loads; dataPreview() renders the first rows.
 
-import { el, selectInput } from './ui.js';
+import { el, selectInput, radioButtons } from './ui.js';
 
 // Built-in example datasets offered next to the file chooser. To add one, put
 // the CSV in data/ and list it here. `defaultFor` names the tools that load it
 // when their page opens; `columns` gives each tool's starting column(s).
 // For oneSample: { column, h0 } (h0 = starting null-hypothesis mean).
-// Tools: oneSample, correlation, twoSample. For twoSample, `mode` is 'columns'
+// Tools: oneSample, correlation, twoSample, relabel (same shape as twoSample). For twoSample, `mode` is 'columns'
 // (compare `one` and `two`) or 'groups' (split `value` by `group`: g1 vs g2).
 export const EXAMPLES = [
   {
@@ -36,15 +36,18 @@ export const EXAMPLES = [
         mode: 'groups', value: 'Hitting.Pct.', group: 'Division', g1: 'D1', g2: 'D2',
         one: 'KP', two: 'EP',
       },
+      relabel: { mode: 'groups', value: 'Hitting.Pct.', group: 'Division', g1: 'D1', g2: 'D2' },
     },
   },
   {
     file: 'mlb-team-batting.csv',
     label: 'MLB team batting (runs, BA, OBP, SLG, …; AL and NL)',
+    defaultFor: ['relabel'],
     columns: {
       oneSample: { column: 'R', h0: 700 },
       correlation: { x: 'OBP', y: 'R' },
       twoSample: { mode: 'groups', value: 'R', group: 'League', g1: 'AL', g2: 'NL', one: 'OBP', two: 'SLG' },
+      relabel: { mode: 'groups', value: 'HR', group: 'League', g1: 'AL', g2: 'NL', one: 'OBP', two: 'SLG' },
     },
   },
 ];
@@ -304,4 +307,72 @@ export function groupPicker({ onChange = () => {} } = {}) {
     hasGroups: () => cols.length > 0,
     get: () => ({ value: value.get(), group: group.get(), g1: g1.get(), g2: g2.get() }),
   };
+}
+
+// ── Two samples, either way ──────────────────────────────────────────────────
+
+// Values of a column, plus how many entries are missing. Blank cells after the
+// column's last value don't count: they just mean this column is shorter than
+// others in the file (e.g. two groups of different sizes side by side).
+export function columnSample(col) {
+  const nums = rowNumbers(col);
+  let last = nums.length - 1;
+  while (last >= 0 && !Number.isFinite(nums[last])) last--;
+  const values = nums.filter(Number.isFinite);
+  return { name: col.name, values, missing: last + 1 - values.length };
+}
+
+// "Compare: Two columns / One column split by a group column", with the menus
+// for each. update(data, prefs) refills them (prefs as in EXAMPLES' twoSample);
+// get(data) returns { samples: [{ name, values, missing }] ×2, names, valueLabel }
+// or { error }.
+export function comparisonPicker({ onChange = () => {} } = {}) {
+  const mode = radioButtonsCompare();
+  const colOne = columnPicker('Select Column 1:');
+  const colTwo = columnPicker('Select Column 2:');
+  const columnsBox = el('div', {}, colOne.node, colTwo.node);
+  const groups = groupPicker({ onChange });
+  const show = () => {
+    const g = mode.get() === 'groups';
+    columnsBox.hidden = g;
+    groups.node.hidden = !g;
+  };
+  mode.onChange(() => { show(); onChange(); });
+  [colOne.input, colTwo.input].forEach((i) => i.addEventListener('change', onChange));
+  show();
+
+  const update = (data, prefs = {}) => {
+    const numeric = analysisColumns(data);
+    colOne.update(data, prefs.one ?? numeric[0]);
+    colTwo.update(data, prefs.two ?? numeric[1]);
+    groups.update(data, prefs);
+    if (data) mode.set(prefs.mode ?? (groups.hasGroups() ? 'groups' : 'columns'));
+    show();
+  };
+
+  const get = (data) => {
+    if (!data) return { error: 'Choose a CSV file first.' };
+    if (mode.get() === 'groups') {
+      const g = groups.get();
+      if (!g.value || !g.group || !g.g1 || !g.g2) return { error: 'Choose a value column, a group column and two groups.' };
+      const samples = [g.g1, g.g2].map((lvl) => ({ name: lvl, ...splitByGroup(data, g.value, g.group, lvl) }));
+      let names = [`${g.group} = ${g.g1}`, `${g.group} = ${g.g2}`];
+      if (g.g1 === g.g2) names = names.map((n, k) => `${n} (${k + 1})`);
+      return { mode: 'groups', samples, names, valueLabel: g.value };
+    }
+    const c1 = data.columns.find((c) => c.name === colOne.get());
+    const c2 = data.columns.find((c) => c.name === colTwo.get());
+    if (!c1 || !c2) return { error: 'Choose two numeric columns.' };
+    const names = c1.name === c2.name ? [`${c1.name} (1)`, `${c2.name} (2)`] : [c1.name, c2.name];
+    return { mode: 'columns', samples: [columnSample(c1), columnSample(c2)], names, valueLabel: 'Value' };
+  };
+
+  return { node: el('div', {}, mode.node, columnsBox, groups.node), update, get, mode };
+}
+
+function radioButtonsCompare() {
+  return radioButtons('Compare:', [
+    { value: 'columns', label: 'Two columns' },
+    { value: 'groups', label: 'One column split by a group column' },
+  ], 'columns');
 }
