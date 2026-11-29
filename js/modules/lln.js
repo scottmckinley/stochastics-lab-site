@@ -118,7 +118,11 @@ export function mountLLN(root) {
       try {
         results = simulate(spec, N, n);
         await loadPlotly();
-        [pathsPlot, histPlot, ecdfPlot].forEach((t) => t.replaceChildren());
+        // Remove the "Press Run" placeholder on the first run only; afterwards
+        // Plotly.react updates the existing plots in place.
+        [pathsPlot, histPlot, ecdfPlot].forEach((t) => {
+          if (!t.classList.contains('js-plotly-plot')) t.replaceChildren();
+        });
         refresh();
         drawTables(results);
       } catch (e) {
