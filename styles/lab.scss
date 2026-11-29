@@ -106,3 +106,6 @@ h5, .h5 { font-size: 14px; }
 // Generated Samples preview
 .samples-table th, .samples-table td { white-space: nowrap; text-align: right; }
 .samples-table th:first-child, .samples-table td:first-child { text-align: left; color: #737373; }
+
+// Calculator radio-button parameters (e.g. Geometric minimum value)
+.calc-choice > label:first-child { font-weight: 700; }

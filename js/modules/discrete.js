@@ -22,6 +22,30 @@ const FAMILIES = {
     moments: ({ n, p }) => ({ mean: n * p, variance: n * p * (1 - p) }),
     sample: ({ n, p }) => () => rbinom(n, p),
   },
+  geometric: {
+    label: 'Geometric',
+    // start = 1: X counts trials up to and including the first success
+    // start = 0: X counts failures before the first success
+    params: [
+      { key: 'p', label: 'Probability of success (θ):', value: 0.25, min: 0, max: 1, step: 0.01, slider: [0.01, 1] },
+      { key: 'start', label: 'Minimum value:', value: 1, choices: [
+        { value: 1, label: '1 &nbsp;<span class="text-muted">(trials until the first success)</span>' },
+        { value: 0, label: '0 &nbsp;<span class="text-muted">(failures before the first success)</span>' },
+      ] },
+    ],
+    check: ({ p }) => (p <= 0 || p > 1 ? 'θ must be greater than 0 and at most 1.' : null),
+    title: ({ p, start }) => `Geometric Distribution (θ = ${p}, minimum ${start})`,
+    // Up to the 99.9th percentile, but at least 15 values
+    support: ({ p, start }) => {
+      const k999 = p === 1 ? 0 : Math.ceil(Math.log(0.001) / Math.log(1 - p));
+      return range(start, start + Math.max(15, k999));
+    },
+    pmf: ({ p, start }, x) => (Number.isInteger(x) && x >= start ? p * (1 - p) ** (x - start) : 0),
+    cdf: ({ p, start }, x) => (x < start ? 0 : 1 - (1 - p) ** (Math.floor(x) - start + 1)),
+    moments: ({ p, start }) => ({ mean: (1 - p) / p + start, variance: (1 - p) / p ** 2 }),
+    // Inversion: the number of failures is ⌊ln U / ln(1 − θ)⌋
+    sample: ({ p, start }) => () => (p === 1 ? start : start + Math.floor(Math.log(1 - Math.random()) / Math.log(1 - p))),
+  },
   hypergeometric: {
     label: 'Hypergeometric',
     params: [
@@ -121,6 +145,20 @@ const ESSENTIALS = {
     median: { tex: String.raw`\lfloor n\theta\rfloor\ \text{or}\ \lceil n\theta\rceil`, note: 'The median is always one of these two whole numbers.' },
     sd: { tex: String.raw`\sigma=\sqrt{n\theta(1-\theta)}` },
   },
+  // The formulas depend on whether X starts at 1 (trials) or 0 (failures)
+  geometric: ({ start }) => (start === 0 ? {
+    density: { tex: String.raw`P(X=k)=\theta(1-\theta)^{k},\quad k=0,1,2,\dots`, note: '$X$ counts the failures before the first success.' },
+    cdf: { tex: String.raw`P(X\le k)=1-(1-\theta)^{k+1}`, note: 'The only way to have $X > k$ is to fail $k+1$ times in a row.' },
+    mean: { tex: String.raw`\mu=\frac{1-\theta}{\theta}` },
+    median: { tex: String.raw`\left\lceil \frac{\ln 2}{-\ln(1-\theta)}\right\rceil-1` },
+    sd: { tex: String.raw`\sigma=\frac{\sqrt{1-\theta}}{\theta}` },
+  } : {
+    density: { tex: String.raw`P(X=k)=\theta(1-\theta)^{k-1},\quad k=1,2,3,\dots`, note: '$X$ counts the trials up to and including the first success.' },
+    cdf: { tex: String.raw`P(X\le k)=1-(1-\theta)^{k}`, note: 'The only way to have $X > k$ is to fail the first $k$ trials.' },
+    mean: { tex: String.raw`\mu=\frac{1}{\theta}` },
+    median: { tex: String.raw`\left\lceil \frac{\ln 2}{-\ln(1-\theta)}\right\rceil` },
+    sd: { tex: String.raw`\sigma=\frac{\sqrt{1-\theta}}{\theta}` },
+  }),
   hypergeometric: {
     density: { tex: String.raw`P(X=k)=\dfrac{\binom{K}{k}\binom{N-K}{n-k}}{\binom{N}{n}}` },
     cdf: { tex: null, note: 'No simple closed form: add up the PMF.' },

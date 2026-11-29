@@ -2,6 +2,7 @@
 //
 // A calculator is defined by a set of families. Each family supplies:
 //   label, params [{key, label, value, min, max, step, slider}], check(p) → error | null,
+//     (a param with `choices: [{ value, label }]` is shown as radio buttons)
 //     (slider: [lo, hi] default slider range; either end may be a function of
 //      the current parameters, e.g. K's upper end is N)
 //   title(p), moments(p) → { mean, variance } (NaN where undefined),
@@ -9,7 +10,8 @@
 //   discrete:   support(p) → array of integers, pmf(p, x)
 //   continuous: range(p) → [lo, hi], pdf(p, x), quantile(p, q)
 //   essentials: { density, cdf, mean, median, sd } — each { tex, note? } (LaTeX
-//               shown in the Distribution Essentials box; tex may be null)
+//               shown in the Distribution Essentials box; tex may be null).
+//               May instead be a function of the parameters returning that object.
 //   sample(p) → () => one random draw (used by Generate Samples)
 // Optional:
 //   customInput() → { node, get } replaces the numeric parameter inputs
@@ -106,14 +108,15 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
       side.append(panel);
       continue;
     }
-    const inputs = f.params.map((d) => ({ d, ctl: linkedInput({ label: d.label, value: d.value, step: d.step ?? 0.1,
-      min: d.min, max: d.max, onChange: onInput }) }));
+    const inputs = f.params.map((d) => ({ d, ctl: d.choices ? choiceInput(d) : linkedInput({ label: d.label, value: d.value,
+      step: d.step ?? 0.1, min: d.min, max: d.max, onChange: onInput }) }));
     inputs.forEach((i) => panel.append(i.ctl.node));
     const get = () => Object.fromEntries(inputs.map((i) => [i.d.key, i.ctl.get()]));
     // Slider ranges, recomputed as parameters change (e.g. K can go up to N)
     const updateRanges = () => {
       const cur = get();
       inputs.forEach(({ d, ctl }) => {
+        if (d.choices) return;
         const [lo, hi] = d.slider || [d.min ?? 0, d.max ?? 10];
         ctl.setBase(resolve(lo, cur), resolve(hi, cur));
       });
@@ -122,6 +125,14 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     panels[key] = { panel, get, updateRanges };
     side.append(panel);
   }
+  // Radio-button parameter (e.g. the Geometric's minimum value 0 or 1)
+  function choiceInput(d) {
+    const r = radioButtons(d.label, d.choices.map((c) => ({ value: String(c.value), label: c.label })), String(d.value));
+    r.onChange(() => onInput('drag'));
+    r.node.classList.add('calc-choice');
+    return { node: r.node, get: () => Number(r.get()) };
+  }
+
   const restriction = selectInput('Range Restriction:', [
     { value: 'none', label: 'No restriction' },
     { value: 'middle95', label: 'Middle 95%' },
@@ -222,7 +233,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
       errorBox.style.display = '';
       [densPlot, cdfPlot].forEach((d) => { d.style.visibility = 'hidden'; });
       summary.replaceChildren();
-      drawEssentials(fam, null);
+      drawEssentials(fam, null, p);
       Object.values(out).forEach((o) => { o.textContent = '—'; });
       return;
     }
@@ -232,7 +243,7 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
     [densPlot, cdfPlot].forEach((d) => { if (!d.classList.contains('js-plotly-plot')) d.replaceChildren(); });
     if (discrete) drawDiscrete(fam, p); else drawContinuous(fam, p);
     drawSummary(fam, p);
-    drawEssentials(fam, p);
+    drawEssentials(fam, p, p);
     drawProbabilities(fam, p);
   }
 
@@ -385,13 +396,13 @@ export function mountCalculator(root, { kind, families, selected, calcDefaults }
   // Formulas for the selected family, with values for the current parameters
   // (p is null when the parameters are invalid: formulas only)
   let essentialsKey = null;
-  function drawEssentials(fam, p) {
+  function drawEssentials(fam, p, raw) {
     // Formulas only change with the distribution or its parameters, not while
     // a probability slider is dragged
-    const key = `${fam.label}|${JSON.stringify(p)}`;
+    const key = `${fam.label}|${JSON.stringify(p)}|${JSON.stringify(raw)}`;
     if (key === essentialsKey) return;
     essentialsKey = key;
-    const e = fam.essentials;
+    const e = typeof fam.essentials === 'function' ? fam.essentials(raw) : fam.essentials;
     let vals = {};
     if (p) {
       const { mean, variance } = fam.moments(p);
