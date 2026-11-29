@@ -1,0 +1,12 @@
+---
+title: "2x2 Contingency"
+---
+
+Analyze 2x2 contingency tables with Fisher's exact test.
+
+::: {.callout-note}
+## Coming soon
+This tool is being moved over from the original Stochastics Lab. Until it
+arrives here, use the current version at
+[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+:::

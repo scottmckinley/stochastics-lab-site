@@ -1,0 +1,79 @@
+---
+title: "The Stochastics Laboratory"
+---
+
+::: {.grid .home}
+
+::: {.g-col-12 .g-col-md-4}
+::: {.well}
+#### Welcome to the Stochastics Lab Workbench!
+
+This website was created for probability beginners to explore introductory
+concepts in Probability and Statistics. It provides interactive tools for
+computing distributions, running simulated experiments, and visualizing data
+analysis techniques.
+
+Supporting material: [Notes on Scale and Uncertainty](https://scottmckinley.net/Notes/Overview){target="_blank"}
+
+Academic Homepage: [Scott Alister McKinley](https://scottmckinley.net/){target="_blank"}
+
+------------------------------------------------------------------------
+
+![](images/coffee_rue.jpg){width="100%"}
+
+[**Coffee at the Rue!**]{style="display:block; text-align:center;"}
+:::
+:::
+
+::: {.g-col-12 .g-col-md-8}
+::: {.well}
+#### [Probability Calculator](calculator/discrete.qmd)
+
+Compute probabilities, visualize PMFs, PDFs, and CDFs for common
+distributions. The [discrete calculator](calculator/discrete.qmd) covers
+Binomial, Poisson, Hypergeometric, and Discrete Uniform distributions. The
+[continuous calculator](calculator/continuous.qmd) covers Normal, t,
+Continuous Uniform, and Triangular distributions. Adjust parameters in real
+time and see how probability mass and density functions change.
+
+![](images/Snapshot_Binomial.png){width="100%"}
+:::
+
+::: {.well}
+#### [A Few Stochastic Experiments](experiments/binomial.qmd)
+
+::: {.grid}
+::: {.g-col-12 .g-col-md-4}
+Run simulated experiments to build intuition for random processes. Flip coins
+in bulk with the [Binomial Experiment](experiments/binomial.qmd) and watch
+random walks unfold. Simulate [Poisson arrival processes](experiments/poisson-arrivals.qmd)
+and examine how counts distribute. Watch sample means settle toward the true
+mean with the [Law of Large Numbers](experiments/lln.qmd), and see the
+[Central Limit Theorem](experiments/clt.qmd) at work. Analyze
+[2x2 contingency tables](experiments/contingency.qmd) with Fisher's exact
+test, and see Bayesian reasoning in action with the
+[Medical Test simulator](experiments/bayes-test.qmd).
+:::
+::: {.g-col-12 .g-col-md-8}
+![](images/Snapshot_Plinko.png){width="100%"}
+:::
+:::
+:::
+
+::: {.well}
+#### [Visualizing Data Analysis](analysis/one-sample.qmd)
+
+Upload your own data and perform exploratory analysis.
+[One-sample tools](analysis/one-sample.qmd) provide summary statistics,
+histograms, and box plots. [Two-sample tools](analysis/two-sample.qmd) let you
+compare groups with t-tests and visual overlays. Investigate
+[correlations](analysis/correlation.qmd) with scatter plots and regression
+lines. Explore permutation tests with [Random Relabeling](analysis/relabeling.qmd),
+or apply Bayesian inference with Beta-Binomial conjugate models in
+[Bayesian Prevalence](analysis/bayes-prevalence.qmd).
+
+![](images/Snapshot_Regression.png){width="100%"}
+:::
+:::
+
+:::

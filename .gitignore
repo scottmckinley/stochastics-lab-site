@@ -1,0 +1,8 @@
+/.quarto/
+/_site/
+tools/node_modules/
+.DS_Store
+.Rproj.user/
+.Rhistory
+
+**/*.quarto_ipynb

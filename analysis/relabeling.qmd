@@ -1,0 +1,12 @@
+---
+title: "Random Relabeling"
+---
+
+Explore permutation tests by randomly relabeling groups.
+
+::: {.callout-note}
+## Coming soon
+This tool is being moved over from the original Stochastics Lab. Until it
+arrives here, use the current version at
+[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+:::

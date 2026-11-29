@@ -1,0 +1,6 @@
+---
+title: "Page not found"
+---
+
+That page doesn't exist (yet). Try the menus above, or go back to the
+[home page](/index.html).

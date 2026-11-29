@@ -1,0 +1,28 @@
+{
+  "name": "tools",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@stdlib/random-base-beta": "^0.2.2",
+    "@stdlib/random-base-binomial": "^0.2.2",
+    "@stdlib/random-base-discrete-uniform": "^0.2.2",
+    "@stdlib/random-base-exponential": "^0.2.2",
+    "@stdlib/random-base-gamma": "^0.2.2",
+    "@stdlib/random-base-hypergeometric": "^0.2.2",
+    "@stdlib/random-base-normal": "^0.2.2",
+    "@stdlib/random-base-poisson": "^0.2.2",
+    "@stdlib/random-base-t": "^0.2.2",
+    "@stdlib/random-base-uniform": "^0.2.3",
+    "@stdlib/stats-base-dists-normal-cdf": "^0.3.1",
+    "@stdlib/stats-base-dists-t-cdf": "^0.2.3",
+    "esbuild": "^0.28.2",
+    "plotly.js-cartesian-dist-min": "^4.3.1"
+  }
+}

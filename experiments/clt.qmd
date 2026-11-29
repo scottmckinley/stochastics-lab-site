@@ -1,0 +1,44 @@
+---
+title: "Central Limit Theorem"
+---
+
+Run many experiments, each drawing $n$ samples from a population, and watch how
+the sample mean $\bar{x}$, the sample standard deviation $s$, and the
+standardized and studentized means
+
+$$
+Z = \frac{\bar{x} - \mu}{\sigma/\sqrt{n}}, \qquad T = \frac{\bar{x} - \mu}{s/\sqrt{n}}
+$$
+
+are distributed across experiments.
+
+<!-- The interactive tool. Its code lives in js/modules/clt.js. -->
+```{=html}
+<div id="clt-app"></div>
+<script type="module">
+  import { mountCLT } from "../js/modules/clt.js";
+  mountCLT(document.getElementById("clt-app"));
+</script>
+```
+
+::: {.lab-notes}
+## Notes
+
+<!--
+  Write notes for students here: background, things to try, discussion
+  questions. Ordinary Markdown and $math$ work. For a highlighted box, use:
+
+  ::: {.callout-tip}
+  ## Try this
+  Your text...
+  :::
+-->
+
+::: {.callout-tip}
+## Try this
+Choose an **Exponential** population and run 1,000 experiments with
+$n = 5$, then again with $n = 50$. How does the shape of the $\bar{x}$
+histogram change? How closely does the empirical CDF of $Z$ follow the
+dashed $N(0,1)$ curve in each case?
+:::
+:::

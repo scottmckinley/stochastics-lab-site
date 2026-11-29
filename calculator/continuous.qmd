@@ -1,0 +1,12 @@
+---
+title: "Continuous Distributions"
+---
+
+PDFs, CDFs, probabilities and quantiles for the Normal, t, Uniform, Exponential, Gamma, Beta and Triangular distributions.
+
+::: {.callout-note}
+## Coming soon
+This tool is being moved over from the original Stochastics Lab. Until it
+arrives here, use the current version at
+[stochastics-lab.net](https://stochastics-lab.net){target="_blank"}.
+:::

@@ -1,0 +1,100 @@
+// Small helpers that build Shiny-style controls (wellPanel, numericInput,
+// selectInput, radioButtons, actionButton) as plain DOM elements.
+
+export function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'style') node.style.cssText = v;
+    else if (k === 'html') node.innerHTML = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) {
+    if (c === undefined || c === null || c === false) continue;
+    node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+// Gray panel with optional heading and description (Shiny's wellPanel)
+export function well(title, description, ...children) {
+  return el('div', { class: 'well' },
+    title ? el('h4', { html: title }) : null,
+    description ? el('p', { html: description }) : null,
+    ...children);
+}
+
+let uid = 0;
+const nextId = (base) => `${base}-${++uid}`;
+
+// Numeric input. Returns { node, input, get(), set(v) }.
+export function numericInput(label, value, { min, max, step } = {}) {
+  const id = nextId('num');
+  const input = el('input', {
+    type: 'number', id, class: 'form-control', value,
+    min, max, step: step ?? 'any',
+  });
+  const node = el('div', { class: 'lab-input' }, el('label', { for: id, html: label }), input);
+  return {
+    node, input,
+    get: () => (input.value.trim() === '' ? NaN : Number(input.value)),
+    set: (v) => { input.value = v; },
+  };
+}
+
+// Select input. `choices` is either [{label, value}] or
+// [{group, options: [{label, value}]}] for grouped menus.
+export function selectInput(label, choices, selected) {
+  const id = nextId('sel');
+  const select = el('select', { id, class: 'form-select' });
+  const addOption = (parent, o) =>
+    parent.append(el('option', { value: o.value, selected: o.value === selected }, o.label));
+  for (const c of choices) {
+    if (c.group) {
+      const g = el('optgroup', { label: c.group });
+      c.options.forEach((o) => addOption(g, o));
+      select.append(g);
+    } else addOption(select, c);
+  }
+  const node = el('div', { class: 'lab-input' }, el('label', { for: id, html: label }), select);
+  return { node, input: select, get: () => select.value, set: (v) => { select.value = v; } };
+}
+
+// Radio buttons. Returns { node, get(), onChange(fn) }.
+export function radioButtons(label, choices, selected) {
+  const name = nextId('radio');
+  const inputs = [];
+  const node = el('div', { class: 'lab-input lab-radio' }, el('label', {}, label),
+    ...choices.map((c) => {
+      const id = nextId('opt');
+      const input = el('input', { type: 'radio', name, id, value: c.value, checked: c.value === selected });
+      inputs.push(input);
+      return el('div', {}, input, el('label', { for: id }, c.label));
+    }));
+  return {
+    node,
+    get: () => (inputs.find((i) => i.checked) || {}).value,
+    onChange: (fn) => inputs.forEach((i) => i.addEventListener('change', fn)),
+  };
+}
+
+export function actionButton(label, onClick) {
+  return el('button', { type: 'button', class: 'btn btn-primary btn-run', onclick: onClick }, label);
+}
+
+// Simple HTML table from rows of [label, value]
+export function statTable(rows, headers = ['Statistic', 'Value']) {
+  return el('table', { class: 'lab-table' },
+    el('thead', {}, el('tr', {}, ...headers.map((h) => el('th', {}, h)))),
+    el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((v) => el('td', {}, v))))));
+}
+
+export function placeholder(text) {
+  return el('div', { class: 'lab-placeholder' }, text);
+}
+
+export function errorMessage(text) {
+  return el('div', { class: 'lab-error' }, text);
+}

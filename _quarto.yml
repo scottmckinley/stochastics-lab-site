@@ -1,0 +1,69 @@
+project:
+  type: website
+  output-dir: _site
+  resources:
+    - js/**
+    - images/**
+
+website:
+  title: "The Stochastics Laboratory"
+  site-url: "https://stochastics-lab.net"
+  page-navigation: false
+  search: true
+  navbar:
+    background: light
+    left:
+      - text: Home
+        href: index.qmd
+      - text: Calculator
+        menu:
+          - text: Discrete Distributions
+            href: calculator/discrete.qmd
+          - text: Continuous Distributions
+            href: calculator/continuous.qmd
+      - text: Experiments
+        menu:
+          - text: Binomial Experiments
+            href: experiments/binomial.qmd
+          - text: Poisson Arrivals
+            href: experiments/poisson-arrivals.qmd
+          - text: "(X,Y)"
+            href: experiments/xy.qmd
+          - text: Law of Large Numbers
+            href: experiments/lln.qmd
+          - text: Central Limit Theorem
+            href: experiments/clt.qmd
+          - text: 2x2 Contingency
+            href: experiments/contingency.qmd
+          - text: Bayes Medical Test
+            href: experiments/bayes-test.qmd
+      - text: Analysis
+        menu:
+          - text: One-sample analysis
+            href: analysis/one-sample.qmd
+          - text: Two-sample analysis
+            href: analysis/two-sample.qmd
+          - text: "Two-sample: Correlation"
+            href: analysis/correlation.qmd
+          - text: Random Relabeling
+            href: analysis/relabeling.qmd
+          - text: Bayesian Prevalence
+            href: analysis/bayes-prevalence.qmd
+    right:
+      - text: Notes
+        href: https://scottmckinley.net/Notes/Overview
+      - text: Scott McKinley
+        href: https://scottmckinley.net/
+  page-footer:
+    center: "The Stochastics Laboratory · Scott Alister McKinley · Tulane University"
+
+format:
+  html:
+    theme:
+      - default
+      - styles/lab.scss
+    page-layout: full
+    toc: false
+    anchor-sections: false
+    smooth-scroll: false
+    html-math-method: katex
