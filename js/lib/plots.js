@@ -44,7 +44,7 @@ export const axisStyle = (extra = {}) => ({
 
 export const plotConfig = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] };
 
-// Histogram bins: unit-width bins centred on integers for integer data,
+// Histogram bins: unit-width bins centered on integers for integer data,
 // otherwise `nbins` equal bins over [lo, hi].
 export function binsFor(values, [lo, hi], nbins) {
   const isInt = values.every((v) => v === Math.floor(v));

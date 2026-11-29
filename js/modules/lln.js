@@ -4,7 +4,7 @@
 // experiments illustrate the strong law; the histogram / ECDF of x̄ across
 // experiments, with proportions within ε of μ, illustrate the weak law.
 
-import { el, well, numericInput, radioButtons, actionButton, statTable, placeholder, errorMessage } from '../lib/ui.js';
+import { el, well, numericInput, radioButtons, actionButton, statTable, placeholder, errorMessage, confirmLargeRun } from '../lib/ui.js';
 import { distributionPicker, validateSpec, makeSampler, trueMoments } from '../lib/distributions.js';
 import { mean, sd, quantile, downloadCSV } from '../lib/stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle } from '../lib/plots.js';
@@ -89,7 +89,7 @@ export function mountLLN(root) {
     well('Distribution of Sample Means',
       'Histogram and empirical CDF of the sample mean x̄ from each experiment. ' +
       '<b>Fixed Scale</b> keeps the population\'s range so you can watch x̄ converge to μ; ' +
-      '<b>Zoom In</b> centres on μ and spans all the sample means, to show the shape of their distribution. ' +
+      '<b>Zoom In</b> centers on μ and spans all the sample means, to show the shape of their distribution. ' +
       'The dashed curves show the normal approximation N(μ, σ²/n) from the Central Limit Theorem ' +
       '(the density appears under Zoom In).',
       scale.node, histPlot, ecdfPlot, el('br'),
@@ -122,7 +122,7 @@ export function mountLLN(root) {
   refresh();
 
   // ── Simulation ─────────────────────────────────────────────────────────────
-  function run() {
+  async function run() {
     message.replaceChildren();
     const spec = picker.getSpec();
     const N = Math.round(numExp.get());
@@ -131,6 +131,10 @@ export function mountLLN(root) {
       || (!(N >= 1 && N <= 10000) ? 'Number of experiments must be between 1 and 10,000.' : null)
       || (!(n >= 1 && n <= 10000) ? 'Samples per experiment must be between 1 and 10,000.' : null);
     if (err) { message.append(errorMessage(err)); return; }
+    const draws = N * n;
+    const ok = await confirmLargeRun(message, draws,
+      `${N.toLocaleString('en-US')} experiments × ${n.toLocaleString('en-US')} samples`);
+    if (!ok) return;
 
     runBtn.disabled = true;
     runBtn.textContent = 'Running…';
@@ -242,7 +246,7 @@ export function mountLLN(root) {
     if (scale.get() !== 'zoom') {
       return { range: r.xRange, breaks: histogramBreaks(r.xbars, r.n, r.mu, r.xRange) };
     }
-    // Centre on μ (or the median of the x̄ values when μ does not exist) and
+    // Center on μ (or the median of the x̄ values when μ does not exist) and
     // extend symmetrically to cover every sample mean; 41 bins, middle one on μ
     const sorted = Float64Array.from(r.xbars).sort();
     const center = Number.isFinite(r.mu) ? r.mu : sorted[Math.floor(sorted.length / 2)];
@@ -394,7 +398,7 @@ export function mountLLN(root) {
 }
 
 // Histogram breaks: an odd number of equal bins, symmetric about μ, with μ at
-// the centre of the middle bin, covering the fixed plotting range.
+// the center of the middle bin, covering the fixed plotting range.
 // Integer-valued populations put every x̄ on the lattice k/n; there the bin
 // width is a whole number of lattice steps and bin edges fall halfway between
 // lattice points, so every bin holds the same number of possible values.

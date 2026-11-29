@@ -98,3 +98,24 @@ export function placeholder(text) {
 export function errorMessage(text) {
   return el('div', { class: 'lab-error' }, text);
 }
+
+// Total random draws above which a run asks for confirmation first.
+// Roughly: 1 million draws takes well under a second on a laptop, but very
+// large runs can freeze the page for a long time on phones and older computers.
+export const LARGE_RUN_DRAWS = 1_000_000;
+
+// Shows an inline "this is a big run" notice in `target` and resolves to
+// true (Run anyway) or false (Cancel). Resolves true at once for small runs.
+export function confirmLargeRun(target, draws, detail = '', threshold = LARGE_RUN_DRAWS) {
+  if (draws <= threshold) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = (ok) => { box.remove(); resolve(ok); };
+    const box = el('div', { class: 'lab-confirm' },
+      el('p', { html: `This run draws <b>${draws.toLocaleString('en-US')}</b> random numbers${detail ? ` (${detail})` : ''}. ` +
+        'That can take a long time, or freeze the page, on a phone or an older computer.' }),
+      el('div', { class: 'lab-confirm-buttons' },
+        el('button', { type: 'button', class: 'btn btn-warning btn-sm', onclick: () => done(true) }, 'Run anyway'),
+        el('button', { type: 'button', class: 'btn btn-outline-secondary btn-sm', onclick: () => done(false) }, 'Cancel')));
+    target.replaceChildren(box);
+  });
+}

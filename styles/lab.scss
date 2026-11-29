@@ -73,3 +73,9 @@ h5, .h5 { font-size: 14px; }
 .radio-inline label { font-weight: 400; margin-left: 3px; }
 
 .btn-download { width: 100%; }
+
+// "Large run" confirmation
+.lab-confirm { margin-top: 10px; padding: 10px 12px; background: #fcf8e3; border: 1px solid #faebcc;
+  border-radius: 4px; color: #8a6d3b; font-size: 13px; }
+.lab-confirm p { margin-bottom: 8px; }
+.lab-confirm-buttons { display: flex; gap: 8px; }

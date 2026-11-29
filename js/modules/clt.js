@@ -3,7 +3,7 @@
 // Each "experiment" draws n samples from the chosen population and records
 // x̄, s, Z = (x̄ − μ)/(σ/√n) and T = (x̄ − μ)/(s/√n).
 
-import { el, well, numericInput, radioButtons, actionButton, statTable, placeholder, errorMessage } from '../lib/ui.js';
+import { el, well, numericInput, radioButtons, actionButton, statTable, placeholder, errorMessage, confirmLargeRun } from '../lib/ui.js';
 import { distributionPicker, validateSpec, makeSampler, trueMoments } from '../lib/distributions.js';
 import { mean, sd, median, extent, finite, round, ecdfPoints, beeswarmOffsets } from '../lib/stats.js';
 import { loadPlotly, COLORS, baseLayout, axisStyle, plotConfig, binsFor } from '../lib/plots.js';
@@ -66,7 +66,7 @@ export function mountCLT(root) {
   plotType.onChange(() => results && drawMain(results));
 
   // ── Simulation ─────────────────────────────────────────────────────────────
-  function run() {
+  async function run() {
     message.replaceChildren();
     const spec = picker.getSpec();
     const N = Math.round(numExp.get());
@@ -75,6 +75,10 @@ export function mountCLT(root) {
       || (!(N >= 1 && N <= 10000) ? 'Number of experiments must be between 1 and 10,000.' : null)
       || (!(n >= 2 && n <= 10000) ? 'Samples per experiment must be between 2 and 10,000.' : null);
     if (err) { message.append(errorMessage(err)); return; }
+    const draws = N * n;
+    const ok = await confirmLargeRun(message, draws,
+      `${N.toLocaleString('en-US')} experiments × ${n.toLocaleString('en-US')} samples`);
+    if (!ok) return;
 
     runBtn.disabled = true;
     runBtn.textContent = 'Running…';
